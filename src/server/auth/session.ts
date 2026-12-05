@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Access } from "../../features/auth/domain/access.ts";
 import { authLocale } from "../../features/auth/domain/locale.ts";
+import { documentTheme, themeCookie, themePreference } from "../../shared/ui/theme.ts";
 import { readAuthConfiguration } from "./config.ts";
 import { createAuthRuntime } from "./runtime.ts";
 
@@ -54,11 +55,27 @@ export async function readiness(): Promise<boolean> {
     await pool.query(
       "SELECT id,token_hash,expires_at,consumed_at,revoked_at FROM backoffice_invitation LIMIT 0",
     );
-    await pool.query("SELECT id,actor_id,action,subject_id FROM backoffice_access_audit LIMIT 0");
+    await pool.query(
+      "SELECT id,actor_id,action,subject_id,request_id,actor_hash FROM backoffice_access_audit LIMIT 0",
+    );
     return result.rowCount === 0;
   } catch {
     return false;
   }
+}
+
+// The document locale: a supported `?locale=` (forwarded by src/proxy.ts) wins over the cookie.
+export async function getDocumentLocale() {
+  const forwarded = (await headers()).get("x-backoffice-locale");
+  return forwarded === "en" || forwarded === "es" ? forwarded : getAuthLocale();
+}
+
+export async function getThemePreference() {
+  return themePreference((await cookies()).get(themeCookie)?.value);
+}
+
+export async function getDocumentTheme() {
+  return documentTheme(await getThemePreference());
 }
 
 export async function getAuthLocale() {
