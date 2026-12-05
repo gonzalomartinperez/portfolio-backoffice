@@ -23,7 +23,7 @@
   },
   "complexity": {
     "threshold": 10,
-    "count": 27,
+    "count": 24,
     "locations": [
       {
         "file": "scripts/check-boundaries.ts",
@@ -74,21 +74,6 @@
         "file": "scripts/check-skills.ts",
         "line": 165,
         "complexity": 84
-      },
-      {
-        "file": "scripts/diff-coverage.ts",
-        "line": 28,
-        "complexity": 12
-      },
-      {
-        "file": "scripts/diff-coverage.ts",
-        "line": 48,
-        "complexity": 19
-      },
-      {
-        "file": "scripts/diff-coverage.ts",
-        "line": 69,
-        "complexity": 19
       },
       {
         "file": "scripts/flaky-report.ts",

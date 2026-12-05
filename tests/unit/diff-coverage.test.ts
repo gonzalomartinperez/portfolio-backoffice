@@ -92,3 +92,36 @@ test("routes and tsx presentation stay outside the gate until components are mea
   assert.equal(isCriticalPath("src/server/dal/members.ts"), true);
   assert.equal(isCriticalPath("src/features/operations/adapters/http.ts"), false);
 });
+
+test("lcov ignores stray records, keeps foreign paths and accepts a root with a trailing slash", () => {
+  const files = parseLcov(
+    [
+      "DA:1,1",
+      "SF:/repo/src/a.ts",
+      "DA:2,3",
+      "end_of_record",
+      "DA:3,1",
+      "SF:/other/b.ts",
+      "DA:4,0",
+    ].join("\n"),
+    "/repo/",
+  );
+  assert.deepEqual([...files.keys()], ["src/a.ts", "/other/b.ts"]);
+  assert.deepEqual([...(files.get("src/a.ts") ?? [])], [[2, 3]]);
+  assert.deepEqual([...(files.get("/other/b.ts") ?? [])], [[4, 0]]);
+});
+
+test("a zero-count hunk adds nothing and hunks before any file header are ignored", () => {
+  const changed = parseChangedLines(
+    [
+      "@@ -1 +1 @@",
+      "+++ b/src/a.ts",
+      "@@ -3,2 +3,0 @@",
+      "@@ -5 +7,2 @@",
+      "+++ /dev/null",
+      "@@ -1 +1 @@",
+    ].join("\n"),
+  );
+  assert.deepEqual([...(changed.get("src/a.ts") ?? [])], [7, 8]);
+  assert.equal(changed.size, 1);
+});
