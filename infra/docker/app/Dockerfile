@@ -33,7 +33,8 @@ RUN set -eu; \
     while read -r f; do \
         if [ -f "$f" ] || [ -L "$f" ]; then cp --parents -P "$f" /patched; fi; \
     done < /tmp/files.txt; \
-    dpkg-query -s libssl3t64 | grep -v '^Status:' > /patched/var/lib/dpkg/status.d/libssl3t64; \
+    dpkg-query -s libssl3t64 > /tmp/status.txt; \
+    grep -v '^Status:' /tmp/status.txt > /patched/var/lib/dpkg/status.d/libssl3t64; \
     cp /var/lib/dpkg/info/libssl3t64:amd64.md5sums /patched/var/lib/dpkg/status.d/libssl3t64.md5sums
 
 FROM ${RUNTIME_IMAGE} AS runtime
