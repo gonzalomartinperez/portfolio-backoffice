@@ -48,7 +48,7 @@ export default async function Page() {
   const locale = await getDocumentLocale();
   const t = locale === "es" ? es : en;
   return (
-    <main id="main" lang={languageTag(locale)} className={styles.main}>
+    <main id="main" tabIndex={-1} lang={languageTag(locale)} className={styles.main}>
       <article className={`${styles.card} ${styles.stack}`}>
         <h1>{t.title}</h1>
         <p>{t.intro}</p>

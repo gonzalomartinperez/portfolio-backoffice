@@ -53,7 +53,12 @@ export function Dashboard({
       ? 0
       : Math.min(100, Math.max(0, insights.budgetShare * 100));
   return (
-    <main id="main" className={`operations-shell ${styles.shell}`} lang={languageTag(locale)}>
+    <main
+      id="main"
+      tabIndex={-1}
+      className={`operations-shell ${styles.shell}`}
+      lang={languageTag(locale)}
+    >
       <header className={`operations-header ${styles.header}`}>
         <div className={styles.identity}>
           <span className={styles.brandMark} aria-hidden="true">

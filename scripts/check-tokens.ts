@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { field, isRecord } from "./json.ts";
@@ -243,6 +243,66 @@ export function baselineDocument(css: string, comment: string): unknown {
   };
 }
 
+// Motion lint: only compositor-friendly properties may animate. Any `transition` or
+// `transition-property` naming something other than transform or opacity (including `all`), and
+// any @keyframes frame declaring another property, is a failure. `none` is always allowed.
+const motionProperties = new Set(["transform", "opacity", "none"]);
+const timingToken = /^[\d.]+m?s$|^var\(|^(ease|linear|step|cubic-bezier)/i;
+const keyframeAllowed = new Set(["transform", "opacity", "animation-timing-function"]);
+
+function splitTopLevel(value: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const char of value) {
+    if (char === "(") depth += 1;
+    if (char === ")") depth -= 1;
+    if (char === "," && depth === 0) {
+      parts.push(current);
+      current = "";
+    } else current += char;
+  }
+  parts.push(current);
+  return parts.map((part) => part.trim()).filter(Boolean);
+}
+
+export function motionViolations(css: string, file = "css"): string[] {
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const violations: string[] = [];
+  for (const match of stripped.matchAll(
+    /(?<![\w-])(?:-webkit-)?(transition-property|transition)\s*:\s*([^;}]+)/gi,
+  )) {
+    const value = (match[2] ?? "").replace(/!important/i, "").trim();
+    for (const entry of splitTopLevel(value)) {
+      const property =
+        match[1]?.toLowerCase() === "transition"
+          ? (entry.split(/\s+/).find((token) => !timingToken.test(token)) ?? "")
+          : entry;
+      if (!motionProperties.has(property.toLowerCase()))
+        violations.push(
+          `${file}: ${match[1]} animates "${property}"; only transform and opacity may`,
+        );
+    }
+  }
+  for (const frames of stripped.matchAll(
+    /@(?:-webkit-)?keyframes\s+[\w-]+\s*\{((?:[^{}]*\{[^}]*\})*[^{}]*)\}/g,
+  ))
+    for (const declaration of (frames[1] ?? "").matchAll(/([a-z-]+)\s*:/gi))
+      if (!keyframeAllowed.has((declaration[1] ?? "").toLowerCase()))
+        violations.push(
+          `${file}: @keyframes declares "${declaration[1]}"; only transform and opacity may animate`,
+        );
+  return violations;
+}
+
+function cssFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) return cssFiles(full);
+    return entry.name.endsWith(".css") ? [full] : [];
+  });
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = process.cwd();
   const css = readFileSync(path.join(root, "src/app/style.css"), "utf8");
@@ -257,6 +317,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const hint of findings.hints) console.log(`Hint: ${hint}. Tighten tokens.json.`);
     known += Object.values(current).filter((entry) => entry.belowWcag).length;
   }
+  for (const file of cssFiles(path.join(root, "src")))
+    failures.push(...motionViolations(readFileSync(file, "utf8"), path.relative(root, file)));
   for (const failure of failures) console.error(failure);
   console.log(
     `Token contrast: ${failures.length} regressions, ${known} known below-WCAG pairs (fixed in M5).`,

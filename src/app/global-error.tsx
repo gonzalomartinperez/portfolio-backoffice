@@ -9,7 +9,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
       <body
         style={{ fontFamily: "system-ui, sans-serif", colorScheme: "light dark", margin: "2rem" }}
       >
-        <main id="main">
+        <main id="main" tabIndex={-1}>
           <h1>The backoffice could not be displayed</h1>
           <p lang="es-419">No se pudo mostrar el backoffice.</p>
           <button type="button" onClick={() => retry()}>

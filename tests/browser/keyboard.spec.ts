@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { available } from "./support/fixture.ts";
 
-test("skip link is the first tab stop and moves the next tab stop into the main landmark", {
+test("skip link is the first tab stop and focuses main and the next tab stop is inside it", {
   tag: "@viewer",
 }, async ({ page }) => {
   test.skip(!available, "Available-mode lifecycle only");
@@ -11,8 +11,9 @@ test("skip link is the first tab stop and moves the next tab stop into the main 
   await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#main$/);
-  // `main` has no tabindex, so it never takes focus itself; activating the link moves the
-  // sequential focus starting point there, which puts the next Tab stop inside the landmark.
+  // `main` has tabindex="-1", so activating the skip link focuses the landmark itself and the
+  // next Tab stop is inside it.
+  await expect(page.locator("main#main")).toBeFocused();
   await page.keyboard.press("Tab");
   expect(
     await page.evaluate(() =>

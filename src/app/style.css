@@ -19,7 +19,7 @@
   --signal-warning-wash: rgb(240 206 128 / 10%);
   --overlay-shadow: rgb(0 0 0 / 28%);
   --duration-micro: 140ms;
-  --duration-transition: 320ms;
+  --duration-transition: 280ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --radius-sm: 6px;
   --radius-md: 12px;
@@ -135,6 +135,10 @@ h1 {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+/* main is a programmatic focus target only (skip link); a ring around the whole page is noise. */
+main[tabindex="-1"]:focus {
+  outline: none;
 }
 .skip-link {
   position: fixed;
