@@ -1,13 +1,14 @@
-import { productCopy } from "../../features/analytics/presentation/copy";
-import { ProductMetrics } from "../../features/analytics/presentation/metrics";
-import { CalendarReport } from "../../features/analytics/presentation/report";
-import styles from "../../features/analytics/presentation/report.module.css";
-import { reportCopy } from "../../features/analytics/presentation/report-copy";
-import { ReportFilters } from "../../features/analytics/presentation/report-filters";
-import { Preferences } from "../../features/operations/presentation/preferences";
-import { loadAnalyticsView } from "../../server/analytics";
-import { getAuthLocale, requireAccess } from "../../server/auth/session";
-import { ButtonLink } from "../../shared/ui/button-link";
+import { productCopy } from "../../../features/analytics/presentation/copy";
+import { ProductMetrics } from "../../../features/analytics/presentation/metrics";
+import { CalendarReport } from "../../../features/analytics/presentation/report";
+import styles from "../../../features/analytics/presentation/report.module.css";
+import { reportCopy } from "../../../features/analytics/presentation/report-copy";
+import { ReportFilters } from "../../../features/analytics/presentation/report-filters";
+import { Preferences } from "../../../features/operations/presentation/preferences";
+import { loadAnalyticsView } from "../../../server/analytics";
+import { getAuthLocale, getThemePreference, requireAccess } from "../../../server/auth/session";
+import { ButtonLink } from "../../../shared/ui/button-link";
+import { languageTag } from "../../../shared/ui/intl.ts";
 export const dynamic = "force-dynamic";
 export default async function Page({
   searchParams,
@@ -22,7 +23,7 @@ export default async function Page({
   const t = productCopy[locale];
   const reportText = reportCopy[locale];
   return (
-    <main id="main" lang={locale} className="operations-shell">
+    <main id="main" lang={languageTag(locale)} className="operations-shell">
       <header className="operations-header">
         <div>
           <p className="eyebrow">GMP / Backoffice</p>
@@ -32,7 +33,7 @@ export default async function Page({
         <nav aria-label={t.back}>
           <ButtonLink href={`/?locale=${locale}`}>{t.back}</ButtonLink>
           <ButtonLink href={`/privacy?locale=${locale}`}>{t.privacy}</ButtonLink>
-          <Preferences locale={locale} />
+          <Preferences locale={locale} theme={await getThemePreference()} />
         </nav>
       </header>
       {process.env.OPERATIONS_SOURCE_MODE === "fixture" && (
