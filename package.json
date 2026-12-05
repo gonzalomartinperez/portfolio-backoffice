@@ -27,6 +27,7 @@
     "skills:check": "node scripts/check-skills.ts",
     "auth:migrate": "node scripts/auth-migrate.ts",
     "test:component": "vitest run --project component",
+    "test:component:coverage": "vitest run --project component --browser.name=chromium --coverage --coverage.reportsDirectory=coverage/component --coverage.thresholds.lines=0 --coverage.thresholds.branches=0 --coverage.thresholds.functions=0 --coverage.thresholds.statements=0",
     "test:auth": "vitest run --project integration",
     "contract:install": "npm ci --prefix tooling/api-contract --no-audit --no-fund",
     "toolchain:check": "node scripts/check-typescript-toolchain.ts",

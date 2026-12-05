@@ -166,6 +166,19 @@ jobs:
         run: npx --no-install playwright install --with-deps --only-shell chromium webkit
       - name: Component tests in real browsers
         run: npm run test:component
+      - name: Component coverage in Chromium (measure only, not gated yet)
+        run: npm run test:component:coverage
+      - name: Keep the component lcov and summary for the diff coverage gate (seven days)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component-coverage
+          path: |
+            coverage/component/lcov.info
+            coverage/component/coverage-summary.json
+          retention-days: 7
+          if-no-files-found: warn
+          overwrite: true
   mutation:
     name: Mutation (changed files)
     needs: [classify, static]
