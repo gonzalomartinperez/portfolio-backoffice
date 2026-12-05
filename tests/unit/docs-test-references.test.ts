@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import {
   missingTestReferences,
@@ -37,7 +38,7 @@ test("the docs check fails on a negative fixture and passes once the test exists
       path.join(root, securityControlsDocument),
       "| V1 | control | met | `tests/unit/missing.test.ts` |\n",
     );
-    const script = path.resolve("scripts/check-docs.ts");
+    const script = fileURLToPath(new URL("../../scripts/check-docs.ts", import.meta.url));
     const run = () => spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" });
     const failed = run();
     assert.equal(failed.status, 1);
