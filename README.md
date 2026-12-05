@@ -118,8 +118,6 @@ These original production-container captures use labeled synthetic data.
 
 ## Architecture and trust boundaries
 
-
-
 Solid arrows show requests or synchronization; dashed arrows show returned data.
 Frames identify trust boundaries. This overview describes implemented responsibilities,
 not production deployment or a security certification. [Diagram conventions](docs/explanation/architecture.md#diagrams) explain the symbols and review procedure.
