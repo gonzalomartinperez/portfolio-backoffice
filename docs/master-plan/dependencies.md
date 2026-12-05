@@ -17,7 +17,7 @@ Current and proposed dependencies. Policy (ecosystem section 7): any new runtime
 | `@axe-core/playwright` | ^4.13.0 | axe in Playwright | dev | MPL-2.0 | Keep; **pin exactly** (everything else is pinned) |
 | `typescript` | 7.0.2 | `tsc` gate | dev | Apache-2.0 | Keep |
 | `@typescript/typescript6` | 6.0.2 | Compiler API for the AST guard | dev | Apache-2.0 | Keep until 7.1 API; drop when the guard moves to a TS 7 API or Biome rules |
-| `@types/node` | 24.19.2 | Types | dev | MIT | Moves to 26 with the Node flip |
+| `@types/node` | 26.6.11 | Types | dev | MIT | On the Node 26 line since PBO-M4-8 |
 | `@types/react`, `@types/react-dom`, `@types/pg` | 19.3.0 / 19.3.0 / 8.23.1 | Types | dev | MIT | Keep |
 | `@vercel/nft` | 1.11.0 | Trace migration runtime files into standalone output | dev, used by `prepare-runtime.ts` | MIT | Keep (commercial interest: Vercel; no runtime impact) |
 | `js-yaml` | 5.4.3 | Parse workflows and skills in scripts | dev | MIT | Keep or replace by `node:util` YAML when available; dropped if scripts that use it are deleted |

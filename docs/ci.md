@@ -146,7 +146,7 @@ run; only pushes to `develop` write it.
 ## Image recipe
 
 `infra/docker/app/Dockerfile` follows the ecosystem's canonical Next.js row: `NODE_IMAGE` and
-`RUNTIME_IMAGE` build arguments pinned by digest (Node 24 until the E10 flip), `npm ci
+`RUNTIME_IMAGE` build arguments pinned by digest (Node 26), `npm ci
 --ignore-scripts`, a distroless non-root runtime (UID 65532) and OCI labels (title,
 description, documentation, source, version, revision, created, licences). The build job
 passes `APP_VERSION` (package.json), `APP_REVISION` (commit SHA) and `BUILD_DATE` (commit
@@ -155,12 +155,12 @@ before the build. Deviations, justified: the healthcheck probes readiness (`/api
 Coolify gates traffic on health, and the entrypoint stays empty so the vps-ops migration command
 `node scripts/auth-migrate.ts` and `node server.js` remain explicit.
 
-## Node 26 window
+## Node runtime
 
-`node-next` runs type-check, unit and contract tests and the production build on Node 26
-(26.13.1) whenever `static` runs. It is informational, not in `ci-gate.needs`: the backoffices
-move to Node 26 after two weeks of green dual-version CI (E10, OD-77), then `.nvmrc`, `engines`
-and the Dockerfile base arguments flip in one PR and this job is removed.
+The backoffice runs on Node 26 (LTS "Lithium", 26.13.1) in CI, in the builder image and in the
+distroless runtime (E10, OD-77, PBO-M4-8). The informational `node-next` lane was green on every
+`develop` run from 2026-11-14 to 2026-12-05 (21 days, above the two-week window) and was removed
+in the flip PR. `npm ci` runs with the default engine check (`>=26 <27`).
 
 ## Scheduled jobs
 

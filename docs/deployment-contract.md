@@ -16,8 +16,8 @@ Neither context admits environment files or keys.
 See [Docker build-context precedence](https://docs.docker.com/build/concepts/context/#filename-and-location).
 
 Build `docker buildx build --load -f infra/docker/app/Dockerfile --platform linux/amd64 -t portfolio-backoffice:rc .`.
-The application Dockerfile pins its Node 24.22.3 builder and distroless Node 24 Debian 13 nonroot
-runtime by digest (builder reports Node 24.22.3). Local builds require Docker Buildx/BuildKit. CI installs a SHA-pinned Buildx action.
+The application Dockerfile pins its Node 26.13.1 builder and distroless Node 26 Debian 13 nonroot
+runtime by digest (builder tag 26.13.1). Local builds require Docker Buildx/BuildKit. CI installs a SHA-pinned Buildx action.
 It uses `npm ci`, Next standalone output,
 `.next/static`, public assets and a non-root runtime (UID/GID 65532). Linux amd64 is the
 verification target; arm64 is unverified. Build needs dependency and build-time font
@@ -111,7 +111,7 @@ BuildKit caches npm downloads without copying them into runtime. A deny-by-defau
 build-context allowlist excludes local configuration, test sessions and unrelated files.
 The build adds only the authentication migration's dependency closure with published
 `@vercel/nft`; the existing TypeScript 6 compiler API transforms TypeScript for tracing
-only. Original erasable TypeScript runs on Node 24. Neither tracer nor compiler is shipped.
+only. Original erasable TypeScript runs on Node 26. Neither tracer nor compiler is shipped.
 Unknown required imports fail packaging; reviewed optional pg drivers and disabled
 instrumentation are narrow exceptions. `runtime-trace.json` records the added file count
 and bytes. Production never installs dependencies or rebuilds on startup. Release metadata is

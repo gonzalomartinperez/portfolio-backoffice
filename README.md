@@ -6,7 +6,7 @@ Review bounded website interactions, assistant availability, knowledge freshness
 estimated usage. Product counts remain disabled by default. Google/GitHub authentication, owner-managed
 access and a bilingual dashboard keep operational visibility separate from the public chat.
 
-![Node 24 LTS, Next.js 16, React 19, TypeScript 7, Better Auth, PostgreSQL, Recharts, Biome and Playwright](docs/assets/technology-stack.svg)
+![Node 26 LTS, Next.js 16, React 19, TypeScript 7, Better Auth, PostgreSQL, Recharts, Biome and Playwright](docs/assets/technology-stack.svg)
 
 [Explore the dashboard](#the-dashboard-in-use) · [Run locally](#run-locally) · [Architecture](#architecture-and-trust-boundaries) · [Verification](#verification) · [Documentation](#documentation-map)
 
@@ -188,7 +188,7 @@ not invoice totals; availability does not certify the paid model provider.
 
 ### With your development OAuth applications
 
-Use Linux/WSL, Node **24.22.3** from `.nvmrc`, npm and a dedicated PostgreSQL database.
+Use Linux/WSL, Node **26.13.1** from `.nvmrc`, npm and a dedicated PostgreSQL database.
 
 ```sh
 gh repo clone gonzalomartinperez/portfolio-backoffice

@@ -17,7 +17,7 @@ baseline/routing/release policy; Coolify remains the sole deployment executor.
 
 The lockfile is authoritative for the complete dependency graph. This dated view does not
 assert that these versions remain the newest forever or that an image has been published.
-Node24.22.0 is LTS; Next16.x is Active LTS. React, TypeScript, authentication libraries and test tools do not acquire LTS status from that choice. Node26 Current/types are excluded. This backoffice uses a Trixie builder and a digest-pinned nonroot Node24 distroless runtime. Other applications retain independently tested pins.
+Node26.13.1 is LTS ("Lithium") and Next16.x is Active LTS. React, TypeScript, authentication libraries and test tools do not acquire LTS status from that choice. Since the PBO-M4-8 flip (E10, OD-77) this backoffice uses a Trixie builder and a digest-pinned nonroot Node26 distroless runtime, with `@types/node` on the 26 line. Hostinger-deployed sites stay on Node24 (OD-77) and other applications retain independently tested pins. The October 2026 sections below record the earlier Node24.22.0 baseline.
 
 ## Image and operations boundaries
 
