@@ -4,8 +4,10 @@ import {
   evaluateDiff,
   isCriticalPath,
   isGated,
+  isReportedOnly,
   parseChangedLines,
   parseLcov,
+  ungatedNotices,
 } from "../../scripts/diff-coverage.ts";
 
 const lcov = [
@@ -124,4 +126,52 @@ test("a zero-count hunk adds nothing and hunks before any file header are ignore
   );
   assert.deepEqual([...(changed.get("src/a.ts") ?? [])], [7, 8]);
   assert.equal(changed.size, 1);
+});
+
+test("changed tsx and route lines that no unit test runs are reported but never gated", () => {
+  const coverage = parseLcov(
+    [
+      "SF:/repo/src/app/page.tsx",
+      "DA:1,0",
+      "DA:2,2",
+      "DA:3,0",
+      "end_of_record",
+      "SF:/repo/src/features/x/view.tsx",
+      "DA:5,1",
+      "end_of_record",
+      "SF:/repo/src/shared/a.ts",
+      "DA:1,0",
+      "end_of_record",
+    ].join("\n"),
+    "/repo",
+  );
+  const changed = new Map([
+    ["src/app/page.tsx", new Set([3, 1, 2, 9])],
+    ["src/features/x/view.tsx", new Set([5])],
+    ["src/features/x/unmeasured.tsx", new Set([1])],
+    ["src/shared/a.ts", new Set([1])],
+    ["scripts/check-docs.ts", new Set([1])],
+  ]);
+  assert.deepEqual(ungatedNotices(coverage, changed), [
+    "src/app/page.tsx: 2 changed line(s) not run by unit or integration tests (1, 3)",
+  ]);
+  // Only the gated .ts file counts: the unrun tsx lines add no diff-coverage error.
+  assert.deepEqual(evaluateDiff(coverage, changed).errors, [
+    "rest diff coverage 0.0 % (0/1) is below 80 %",
+  ]);
+  assert.equal(isReportedOnly("src/app/api/ready/route.ts"), true);
+  assert.equal(isReportedOnly("src/shared/a.ts"), false);
+  assert.equal(isReportedOnly("scripts/check-docs.ts"), false);
+});
+
+test("the notice collapses consecutive lines into ranges", () => {
+  const rows = [1, 2, 3, 5, 7, 8].map((line) => `DA:${line},0`);
+  const coverage = parseLcov(
+    ["SF:/repo/src/app/p.tsx", ...rows, "end_of_record"].join("\n"),
+    "/repo",
+  );
+  const changed = new Map([["src/app/p.tsx", new Set([8, 7, 5, 3, 2, 1])]]);
+  assert.deepEqual(ungatedNotices(coverage, changed), [
+    "src/app/p.tsx: 6 changed line(s) not run by unit or integration tests (1-3, 5, 7-8)",
+  ]);
 });

@@ -1,7 +1,8 @@
 // Diff coverage gate (PBO-M2-1, testing.md section 1): the executable lines a pull request adds
 // or changes under src/ must be covered by the unit and integration projects: 90 % on auth,
 // permission and data-access code, 80 % elsewhere. Reads an lcov report and a zero-context
-// `git diff <base>...HEAD`. Node built-ins only.
+// `git diff <base>...HEAD`. Node built-ins only. Changed `.tsx` and `src/app/` lines are not gated
+// (see isGated) but are listed as a notice so a changed uncovered branch is visible in the log.
 // Usage: node scripts/diff-coverage.ts [--lcov coverage/lcov.info] [--base origin/develop]
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -16,6 +17,9 @@ export const DIFF_FLOORS = { critical: 90, rest: 80 } as const;
  */
 export function isGated(file: string): boolean {
   return /^src\/(?!app\/).*\.ts$/.test(file);
+}
+export function isReportedOnly(file: string): boolean {
+  return /^src\/.*\.tsx?$/.test(file) && !isGated(file);
 }
 type Group = keyof typeof DIFF_FLOORS;
 
@@ -121,6 +125,43 @@ export function evaluateDiff(
   return { results, uncovered, errors };
 }
 
+/** Consecutive line numbers collapsed to ranges: [1, 2, 3, 7] -> "1-3, 7". */
+function lineRanges(lines: readonly number[]): string {
+  const ranges: string[] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const start = lines[index] as number;
+    let end = start;
+    while (lines[index + 1] === end + 1) {
+      end += 1;
+      index += 1;
+    }
+    ranges.push(end === start ? `${start}` : `${start}-${end}`);
+  }
+  return ranges.join(", ");
+}
+
+/**
+ * Changed executable lines in files the gate skips (`.tsx`, `src/app/`) that the unit and
+ * integration projects never run. Informational only: the browser suite reports no line coverage,
+ * so this lists lines to check by hand and never fails the run.
+ */
+export function ungatedNotices(
+  coverage: Map<string, Map<number, number>>,
+  changed: Map<string, Set<number>>,
+): string[] {
+  const notices: string[] = [];
+  for (const [file, lines] of [...changed].sort(([a], [b]) => a.localeCompare(b))) {
+    const executable = coverage.get(file);
+    if (!isReportedOnly(file) || !executable) continue;
+    const zero = [...lines].filter((line) => executable.get(line) === 0).sort((a, b) => a - b);
+    if (zero.length > 0)
+      notices.push(
+        `${file}: ${zero.length} changed line(s) not run by unit or integration tests (${lineRanges(zero)})`,
+      );
+  }
+  return notices;
+}
+
 function option(args: string[], name: string, fallback: string): string {
   const index = args.indexOf(name);
   if (index < 0) return fallback;
@@ -138,15 +179,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     ["diff", "-U0", "--no-color", "--no-ext-diff", `${base}...HEAD`, "--", "src"],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
-  const { results, uncovered, errors } = evaluateDiff(
-    parseLcov(readFileSync(lcov, "utf8"), process.cwd()),
-    parseChangedLines(diff),
-  );
+  const coverage = parseLcov(readFileSync(lcov, "utf8"), process.cwd());
+  const changed = parseChangedLines(diff);
+  const { results, uncovered, errors } = evaluateDiff(coverage, changed);
   for (const result of results)
     console.log(
       `Diff coverage ${result.group}: ${result.percent.toFixed(1)} % (${result.covered}/${result.total} changed executable lines, floor ${DIFF_FLOORS[result.group]} %)`,
     );
   for (const line of uncovered) console.log(`  uncovered ${line}`);
+  for (const notice of ungatedNotices(coverage, changed))
+    console.log(`Not gated (browser suite only): ${notice}`);
   for (const error of errors) console.error(`Diff coverage gate: ${error}`);
   if (errors.length > 0) process.exitCode = 1;
 }
