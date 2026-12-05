@@ -141,7 +141,6 @@ Check text fits its card, connectors avoid labels, and alt text explains the flo
 depending on the figure. Inner documentation may render Mermaid; verify it on GitHub.
 A graphical edit is documentation work, never authority to alter contracts or infrastructure.
 
-
 ## Trust boundaries
 
 Solid arrows show requests or synchronization; dashed arrows show returned data.

@@ -18,19 +18,18 @@ vi.mock("server-only", () => ({}));
 // name (for example `subject` or `target`) or compose data outside these loaders; value flow
 // through page-level composition is not tracked, and rendered HTML or flight output is not read.
 const clientIslands: Record<string, Record<string, string[] | null>> = {
-  "src/shared/accessibility/skip-link.tsx": { SkipLink: [] },
+  // Route error boundaries (PBO-M3-5): only Next's retry callback crosses; the error is not rendered.
+  "src/app/error.tsx": { RouteError: ["retry"] },
+  "src/app/global-error.tsx": { GlobalError: ["retry"] },
   "src/features/analytics/presentation/metrics.tsx": { ProductMetrics: ["snapshot", "locale"] },
   "src/features/analytics/presentation/report-chart.tsx": { DailyViewsChart: ["days", "locale"] },
   "src/features/analytics/presentation/report-filters.tsx": {
     ReportFilters: ["selection", "locale"],
   },
-  "src/features/operations/presentation/charts.tsx": {
-    SnapshotChart: ["executions", "usage", "locale"],
-  },
   "src/features/operations/presentation/trace-explorer.tsx": {
     TraceExplorer: ["traces", "locale"],
   },
-  "src/features/operations/presentation/preferences.tsx": { Preferences: ["locale"] },
+  "src/features/operations/presentation/preferences.tsx": { Preferences: ["locale", "theme"] },
   "src/features/auth/presentation/invite-form.tsx": { InviteForm: ["locale"] },
   // `subject` is the member email, rendered only on /access, which requireOwner guards.
   "src/features/auth/presentation/revoke-control.tsx": {

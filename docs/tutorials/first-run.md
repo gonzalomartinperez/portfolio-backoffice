@@ -2,7 +2,6 @@
 
 This tutorial takes you from a fresh clone to a running backoffice: first with your own development OAuth applications, then as a deterministic local preview that needs no provider credentials.
 
-
 ## With your development OAuth applications
 
 Use Linux/WSL, Node **24.22.3** from `.nvmrc`, npm and a dedicated PostgreSQL database.
@@ -78,7 +77,6 @@ needed. Production pairing remains a separate acceptance step.
 
 ## Verify your checkout
 
-
 ```sh
 npm run format:check
 npm run lint
@@ -124,7 +122,6 @@ explains why. Node’s TypeScript execution is not a type check.
 real-database and unverified production behavior. Local figures are not field performance.
 
 ## Build the runtime image
-
 
 ```sh
 docker build -f infra/docker/app/Dockerfile --platform linux/amd64 -t portfolio-backoffice:local .

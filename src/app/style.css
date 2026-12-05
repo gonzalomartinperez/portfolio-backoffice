@@ -46,6 +46,30 @@
   --signal-warning-wash: rgb(128 80 0 / 8%);
   --overlay-shadow: rgb(25 35 50 / 14%);
 }
+/* theme "system": the server renders no data-theme, so the OS preference decides; dark stays the fallback. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --surface-void: #fafafb;
+    --surface-base: #f1f4f8;
+    --surface-raised: #fff;
+    --line-subtle: #e6e9ee;
+    --line-strong: #d5dae2;
+    --line-control: #7f8a99;
+    --text-primary: #0f141b;
+    --text-secondary: #48546a;
+    --text-muted: #5c687b;
+    --accent: #0a6e9b;
+    --accent-wash: rgb(10 110 155 / 10%);
+    --accent-ink: #fff;
+    --danger: #9b2020;
+    --signal-success: #176445;
+    --signal-success-wash: rgb(23 100 69 / 8%);
+    --signal-warning: #805000;
+    --signal-warning-wash: rgb(128 80 0 / 8%);
+    --overlay-shadow: rgb(25 35 50 / 14%);
+  }
+}
 *,
 *::before,
 *::after {
@@ -319,23 +343,21 @@ h1 {
 .snapshot-chart {
   margin-block: 1.5rem;
 }
-.snapshot-chart .operations-toolbar {
-  flex-wrap: wrap;
-  gap: 1rem;
+.snapshot-chart .snapshot-chart-table th[scope="row"] {
+  width: 70%;
 }
-.snapshot-chart select {
-  min-height: 44px;
-  max-width: 100%;
-  background: var(--surface-raised);
-  color: var(--text-primary);
-  border: 1px solid var(--line-control);
+.snapshot-chart-track {
+  display: block;
+  height: 0.5rem;
+  margin-block-start: 0.375rem;
   border-radius: var(--radius-sm);
-  padding: 0.5rem;
+  background: var(--line-subtle);
+  overflow: hidden;
 }
-.snapshot-chart-plot {
-  height: 240px;
-  min-width: 0;
-  width: 100%;
+.snapshot-chart-bar {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
 }
 .snapshot-chart-table {
   width: 100%;
@@ -355,4 +377,35 @@ h1 {
 .snapshot-chart-table td {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* Route-level states (PBO-M3-5): static placeholders, no animation. */
+.route-state {
+  max-width: 40rem;
+}
+.route-state .operation-card {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+.route-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.route-skeleton {
+  min-height: 10rem;
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+.route-skeleton-line {
+  display: block;
+  height: 0.875rem;
+  border-radius: var(--radius-sm);
+  background: var(--line-subtle);
+}
+.route-skeleton-line:first-of-type {
+  width: 40%;
 }
