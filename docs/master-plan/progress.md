@@ -53,6 +53,7 @@ Updated on each task merge (the same PR that sets the roadmap row to `done (PR #
 | PBO-M2-13 | `spike/m2-lighthouse` | #145 (closed, spike) | done | result in the scorecard notes below |
 | PBO-M3-1 | `chore/m3-knip-findings` | #150 | merged | knip findings and lint info removed |
 | PBO-M3-6 | `feat/m3-ready-version` | this PR | merged | health and readiness report `version` (`APP_VERSION`) and `revision` (`APP_REVISION`); readiness adds `schema_version`, pinned to the latest migration by a unit test |
+| PBO-M4-8 | `chore/m4-node26` | #167 | open | Node 26 flip: `.nvmrc` 26.13.1, `engines` `>=26 <27`, Dockerfile builder and distroless runtime on Node 26 (digests), `@types/node` 26.6.11, informational `node-next` job removed. Eligibility: the lane was green on all 29 `develop` CI runs from 2026-11-14 to 2026-12-05 (21 days, window was 14) |
 
 ## Scorecard snapshot (rubrics v2; P and R from the first independent evaluator run, D still planner estimates until the nightly scorecard covers them)
 

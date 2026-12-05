@@ -55,7 +55,7 @@ npm run check                # format, lint, types, unit and contract tests, doc
 npm run test:browser         # production build against an isolated fixture database (see First run)
 ```
 
-Requirements: Node 24 LTS (`.nvmrc`), Docker for the disposable PostgreSQL used by the integration
+Requirements: Node 26 LTS (`.nvmrc`, 26.13.1), Docker for the disposable PostgreSQL used by the integration
 and browser suites. The [First run](docs/tutorials/first-run.md) tutorial covers development OAuth
 applications, the credential-free fixture preview and the runtime image.
 
