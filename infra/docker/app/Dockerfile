@@ -13,6 +13,7 @@ COPY next.config.ts next-env.d.ts tsconfig.json ./
 COPY src ./src
 COPY contracts/assistant-api/operations.types.d.ts contracts/assistant-api/product-analytics.types.d.ts contracts/assistant-api/feedback.types.d.ts ./contracts/assistant-api/
 COPY contracts/assistant-api/product-analytics-v2.types.d.ts contracts/assistant-api/product-analytics-v2.schema.json ./contracts/assistant-api/
+COPY contracts/assistant-api/feedback.schema.json contracts/assistant-api/operations.schema.json contracts/assistant-api/product-analytics.schema.json ./contracts/assistant-api/
 COPY public ./public
 COPY scripts/auth-migrate.ts scripts/prepare-runtime.ts ./scripts/
 COPY migrations ./migrations
