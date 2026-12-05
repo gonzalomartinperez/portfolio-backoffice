@@ -6,13 +6,20 @@ Milestone log for the master refactor of `portfolio-backoffice`. The "In-flight 
 
 | Field | Value |
 |---|---|
-| Milestone | **M2** Quality net: every task merged on `develop` (PBO-M2-1 to PBO-M2-13); exit verification and the `checkpoint/M2` tag belong to the orchestrator |
+| Milestone | **M3** Phase A polish in progress: PBO-M3-1, 2, 5, 6, 8, 10 merged; PBO-M3-3, 4, 7, 9 open and blocked by the external gate below |
 | Date | 2026-11-14 |
 | `develop` SHA | `dd5135d` (before this docs PR) |
 | `main` SHA | `0df93abfdb9e63ebe74322533fd5cd148a41aa2a` (untouched until M7) |
-| Next item | **M3** Phase A polish, first `todo` row in [roadmap.md](roadmap.md) (PBO-M3-1: remove the 7-8 knip findings). M3 Lighthouse gate from the PBO-M2-13 spike: keep `/` at least 90 and sign-in at least 95 (the M3 targets of 85 and 90 are already met on the runner), and server-render the overview chart to bring `/` script bytes under 170 KB. Node 26 flip after two green weeks of `node-next` (about 2026-11-28) |
+| Next item | Unblock the M3 PRs (see External blockers), then M4 (architecture and TypeScript), first `todo` row in [roadmap.md](roadmap.md). M4 lanes already running: PBO-M4-4 (Ajv validators) and PBO-M4-8 (Node 26 eligibility) |
 | Known issues | Coverage floors (`quality/ratchets/coverage.json`, unit only: lines 45, branches 48) sit far under the 80 % target until the M3/M4 component and integration work. Mutation overall 74.73 % on the runner is under the 75 "low" mark (floor 72). Lighthouse TBT on the runner varies about 2x between runs on unchanged routes, so the gate uses a x1.5 + 50 ms margin. The skip link target `main#main` has no `tabindex="-1"` (M3). Full visual baselines are labelled pre-redesign and must be re-approved at M5. The full-run mutation, nightly flake detector and scorecard follow pushes to `develop` because scheduled workflows read the default branch `main` until M7 (or until `develop` becomes the default). Audit is still mutable and the CSP has no `script-src` nonce (M4). harden-runner's StepSecurity API occasionally times out (the gate fails closed; re-run failed jobs). `file-index.csv` predates the M1 moves |
 | Owner inputs | 1. PBO-D16: enable GitHub private vulnerability reporting. 2. Apply the standard rulesets and switch the required check to `ci-gate` (then delete the `required-checks` alias). 3. CodeQL default setup. 4. Immutable releases and a protected `production` environment before the first release. 5. Default branch: keep `main` or switch to `develop` (decides when the scheduled nightly, weekly and mutation runs start). 6. MV: VPS purchase and activation authorization. Resolved since M1: release automation without a GitHub App (OD-78, #133); LGPL for the `@img/sharp-*` binaries (OD-80, #132). Commands: [`docs/reference/repository-settings.md`](../reference/repository-settings.md) |
+
+## External blockers
+
+| Blocker | Evidence | Unblock condition |
+|---|---|---|
+| Image gates (`grype --only-fixed --fail-on high`) fail on the upstream runtime base | 2026-12-05: `libssl3t64 3.5.9-1~deb13u1`, fixed in `3.5.10-1~deb13u1`: CVE-2026-124709, CVE-2026-107494, CVE-2026-95692, CVE-2026-107496, CVE-2026-121482, CVE-2026-84786, CVE-2026-95691, CVE-2026-88823 (High). The pinned `gcr.io/distroless/nodejs24-debian13:nonroot` digest `sha256:8beef589...` is still the current upstream digest, so no fixed base exists yet. Earlier the same gate failed on libc6 deb13u4, cleared by #163 | The upstream tag resolves to a new digest whose scan is clean: re-pin it (one-line PR, as #163), then re-run CI on the open M3 PRs. The gate is not weakened and no ignore entry is added |
+
 
 ## In-flight tasks
 
@@ -100,6 +107,6 @@ The ecosystem tracker (`engineering-standards/progress/ecosystem.md`, or `vps-op
 
 ## Milestone log
 
-| Milestone | Date | `develop` SHA | Scorecard snapshot | What changed | Next item | Known issues | Pending decisions |
+| Milestone | **M3** Phase A polish in progress: PBO-M3-1, 2, 5, 6, 8, 10 merged; PBO-M3-3, 4, 7, 9 open and blocked by the external gate below |
 |---|---|---|---|---|---|---|---|
 | M0 | 2026-11-09 (baseline recorded; closes on merge of the plan PR) | `e356b13` | baseline above | Audit measured; plan v2 written; v1 replaced in place | PBO-M1-1 | see Current state | see Current state |
