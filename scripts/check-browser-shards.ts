@@ -10,6 +10,17 @@ import { errorMessage, field, list, record, text } from "./json.ts";
 // part of the partition.
 const supportProjects = new Set(["setup", "cleanup"]);
 
+function* specsOf(suite: unknown): Generator<unknown> {
+  yield* list(field(suite, "specs") ?? []);
+  for (const child of list(field(suite, "suites") ?? [])) yield* specsOf(child);
+}
+
+function counts(test: unknown, kind: "listed" | "executed"): boolean {
+  if (supportProjects.has(text(field(test, "projectName")))) return false;
+  if (kind === "listed") return field(test, "expectedStatus") !== "skipped";
+  return list(field(test, "results") ?? []).some((result) => field(result, "status") !== "skipped");
+}
+
 /**
  * `listed` reads a `--list` report and drops tests declared skipped; `executed` reads a merged
  * run report and keeps only tests with at least one result that is not `skipped`, so a test that
@@ -17,26 +28,12 @@ const supportProjects = new Set(["setup", "cleanup"]);
  */
 export function testIds(report: unknown, kind: "listed" | "executed" = "listed"): Set<string> {
   const ids = new Set<string>();
-  const visit = (suite: unknown): void => {
-    for (const spec of list(field(suite, "specs") ?? [])) {
-      for (const test of list(field(spec, "tests") ?? [])) {
-        const project = text(field(test, "projectName"));
-        if (supportProjects.has(project)) continue;
-        if (kind === "listed" && field(test, "expectedStatus") === "skipped") continue;
-        if (
-          kind === "executed" &&
-          !list(field(test, "results") ?? []).some(
-            (result) => field(result, "status") !== "skipped",
-          )
-        )
-          continue;
-        const where = `${text(field(spec, "file"))}:${String(field(spec, "line"))}`;
-        ids.add(`${project} | ${where} | ${text(field(spec, "title"))}`);
-      }
-    }
-    for (const child of list(field(suite, "suites") ?? [])) visit(child);
-  };
-  for (const suite of list(field(record(report), "suites") ?? [])) visit(suite);
+  for (const spec of specsOf(record(report))) {
+    const where = `${text(field(spec, "file"))}:${String(field(spec, "line"))}`;
+    const title = text(field(spec, "title"));
+    for (const test of list(field(spec, "tests") ?? []))
+      if (counts(test, kind)) ids.add(`${text(field(test, "projectName"))} | ${where} | ${title}`);
+  }
   return ids;
 }
 
@@ -87,24 +84,28 @@ function report(label: string, difference: Difference, total: number): number {
   return 0;
 }
 
+const usage =
+  "usage: check-browser-shards.ts executed <expected.json> <executed.json>\n" +
+  "       check-browser-shards.ts partition <full.json> <shard.json>...";
+
 export function main(argv: string[]): number {
-  const [mode, ...paths] = argv;
-  if (mode === "executed" && paths.length === 2) {
-    const [expected, executed] = paths.map((path) => read(path ?? ""));
+  const [mode, expectedPath, ...rest] = argv;
+  if (mode === "executed" && expectedPath !== undefined && rest.length === 1) {
+    const expected = read(expectedPath);
+    return report("executed", compare(expected, read(rest[0] ?? "", "executed")), expected.size);
+  }
+  if (mode === "partition" && expectedPath !== undefined && rest.length >= 1) {
+    const full = read(expectedPath);
     return report(
-      "executed",
-      compare(expected ?? new Set(), executed ?? new Set()),
-      expected?.size ?? 0,
+      "partition",
+      partition(
+        full,
+        rest.map((path) => read(path)),
+      ),
+      full.size,
     );
   }
-  if (mode === "partition" && paths.length >= 2) {
-    const [full, ...shards] = paths.map((path) => read(path));
-    return report("partition", partition(full ?? new Set(), shards), full?.size ?? 0);
-  }
-  console.error(
-    "usage: check-browser-shards.ts executed <expected.json> <executed.json>\n" +
-      "       check-browser-shards.ts partition <full.json> <shard.json>...",
-  );
+  console.error(usage);
   return 2;
 }
 
