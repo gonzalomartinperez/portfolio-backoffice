@@ -274,10 +274,8 @@ the runner.
 
 ## Required check
 
-Branch protection still requires the context **Required checks**. A tiny `required-checks`
-alias job with that display name mirrors `ci-gate` (it passes only when `ci-gate` succeeded),
-so both contexts exist on every run. The owner-supervised ruleset step (PBO-M1-11) can then
-require `ci-gate` without a protection gap and delete the alias afterwards.
+The only required context is `ci-gate`, enforced by the `standard-develop` and `standard-main`
+rulesets. The transitional `Required checks` alias job was deleted after the ruleset switch.
 
 ## Release
 
