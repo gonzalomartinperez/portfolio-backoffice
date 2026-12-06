@@ -29,6 +29,24 @@ everything. A docs-only change runs docs, security and static (about two minutes
 `tests/unit/ci-profile.test.ts` fails when a tracked file matches no profile, when the job
 names in the map and the workflow disagree, or when `ci-gate` does not need every job.
 
+## CI duration evidence
+
+`node scripts/ci-duration.ts [--runs 30] [--write] [--enforce]` reads the last successful
+`pull_request` runs of `ci.yml` and their jobs through the REST API (`gh api`, no GraphQL),
+computes wall-clock p50 and p95 (run start to the last job completion, nearest rank) and the p50
+of the longest runner queue wait, and compares them with the budgets of
+`.github/ci-profile.json`. A run whose Browser tests job was not skipped counts as class `code` (profile `code` budget, 6 and 12
+minutes); other runs count as `docs` (profile `docs` budget, 2 and 4 minutes). The committed
+baseline is `quality/ratchets/ci-duration.json` (mode `report`; the field is informational): the
+script prints the reading and fails only with `--enforce`, when p50 or p95 rise more than
+`slackMinutes` over the baseline; `withinBudget: false` never fails by itself. `--write` keeps
+the lower of the committed and the new value per class, so the baseline only falls; run it
+after a verified speed-up in the same PR. The first reading (2026-12-06, last 30 successful PR
+runs, before browser sharding) was `code` 24 runs p50 9.5 min and p95 26.2 min against 6 and 12,
+and `docs` 6 runs p50 2.2 min and p95 5.9 min against 2 and 4. The p50 of the longest runner
+queue wait was under a minute, so the time is the job chain itself (static, build, then the
+browser job), with long tails from busy runner pools.
+
 ## Local browser lease and redacted history checks
 
 `npm run security:check` scans tracked files and every reachable commit, so it needs full
