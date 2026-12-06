@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import "../../src/app/style.css";
@@ -12,13 +12,18 @@ type NavigationTarget = {
   addEventListener(type: "navigate", listener: (event: NavigateEvent) => void): void;
   removeEventListener(type: "navigate", listener: (event: NavigateEvent) => void): void;
 };
-const navigation = (window as unknown as { navigation: NavigationTarget }).navigation;
+const navigation = (window as unknown as { navigation?: NavigationTarget }).navigation;
+if (!navigation) throw new Error("The Navigation API is required to intercept location.assign.");
 
 const destinations: string[] = [];
 function cancelNavigation(event: NavigateEvent) {
   event.preventDefault();
   destinations.push(event.destination.url);
 }
+
+beforeEach(() => {
+  navigation.addEventListener("navigate", cancelNavigation);
+});
 
 afterEach(() => {
   navigation.removeEventListener("navigate", cancelNavigation);
@@ -29,7 +34,6 @@ afterEach(() => {
 
 describe("Preferences language", () => {
   test("choosing Spanish stores the locale cookie and navigates with ?locale=es", async () => {
-    navigation.addEventListener("navigate", cancelNavigation);
     await render(<Preferences locale="en" theme="dark" />);
     await page.getByText("Preferences", { exact: true }).click();
     await page.getByLabelText("Language").selectOptions("es");
@@ -41,11 +45,11 @@ describe("Preferences language", () => {
   });
 
   test("choosing English from Spanish stores en and navigates with ?locale=en", async () => {
-    navigation.addEventListener("navigate", cancelNavigation);
     await render(<Preferences locale="es" theme="dark" />);
     await page.getByText("Preferencias", { exact: true }).click();
     await page.getByLabelText("Idioma").selectOptions("en");
     expect(document.cookie).toContain("backoffice-locale=en");
+    expect(destinations).toHaveLength(1);
     expect(new URL(destinations[0] ?? "").searchParams.get("locale")).toBe("en");
   });
 });
