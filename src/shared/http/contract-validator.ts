@@ -26,16 +26,19 @@ function requireEveryKey(node: unknown): unknown {
  * meta-schema validation is skipped (`contract:check` pins the schema bytes) to keep the
  * compile cost under 50 ms (measured in tests; importing Ajv itself is extra).
  * `requireAll` must be set per contract, only when its hand validator required every key.
+ * `deferFormats` names the `format` keywords (such as `date`) that the caller checks in code,
+ * so strict mode accepts them without pulling in a formats package.
  */
 export function compileContract(
   schema: Schema,
-  { requireAll }: { requireAll: boolean },
+  { requireAll, deferFormats = [] }: { requireAll: boolean; deferFormats?: readonly string[] },
 ): (value: unknown) => boolean {
   const ajv = new Ajv({
     strict: true,
     strictTypes: false,
     useDefaults: false,
     validateSchema: false,
+    formats: Object.fromEntries(deferFormats.map((name) => [name, () => true])),
   });
   const validate = ajv.compile(requireAll ? (requireEveryKey(schema) as Schema) : schema);
   return (value) => validate(value);
