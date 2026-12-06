@@ -5,6 +5,8 @@ import {
   architectureSourceFile,
   boundaryErrors,
   moduleGraphErrors,
+  PROCESS_ENV_ALLOWED,
+  processEnvReads,
 } from "../../scripts/check-boundaries.ts";
 
 test("unknown source placements fail closed even without imports", () => {
@@ -239,5 +241,92 @@ test("client graph resolves emitted JavaScript specifiers and rejects computed l
       "src/view.tsx": '"use client"; import "./helper"',
       "src/helper.ts": "const module = import(destination)",
     }).some((error) => error.startsWith("client computed dependency")),
+  );
+});
+
+const G1 = "process.env outside src/server/env.ts";
+
+test("G1 rejects every spelling of a process.env read outside env.ts", () => {
+  for (const source of [
+    "export const x = process.env.A",
+    'export const x = process["env"].A',
+    "export const x = process.env",
+    "export const { env } = process",
+    "export const { env: variables } = process",
+    "export const x = globalThis.process.env.A",
+    'import { env } from "node:process"',
+    'import { env as variables } from "process"',
+    'import * as p from "node:process"; export const x = p.env',
+    'import proc from "node:process"; export const x = proc.env',
+    "const p = process; export const x = p.env",
+    "export const x = global.process.env.A",
+    'export const x = require("node:process").env',
+    "export const x = { ...process }",
+    "export const x = f(process)",
+  ])
+    for (const file of [
+      "src/server/operations.ts",
+      "src/app/page.tsx",
+      "src/features/auth/adapters/store.ts",
+    ])
+      assert.ok(boundaryErrors(file, source).includes(G1), `${file}: ${source}`);
+});
+
+test("G1 allows env.ts, the documented proxy exception and unrelated process uses", () => {
+  assert.deepEqual(boundaryErrors("src/server/env.ts", "export const x = process.env"), []);
+  assert.deepEqual(boundaryErrors("src/proxy.ts", "export const x = process.env.A"), []);
+  for (const source of [
+    "export const x = process.cwd()",
+    'import { cwd } from "node:process"',
+    "export const x = { env: 1 }.env",
+    "export const x = typeof process",
+    "export const x = process.cwd() + process.platform",
+  ])
+    assert.ok(!boundaryErrors("src/server/operations.ts", source).includes(G1), source);
+});
+
+test("every G1 exception still matches a real read, so none can linger", () => {
+  for (const file of PROCESS_ENV_ALLOWED)
+    assert.ok(processEnvReads(file, readFileSync(file, "utf8")) > 0, file);
+});
+
+test("G2 rejects computed imports in app files", () => {
+  assert.ok(
+    boundaryErrors(
+      "src/app/page.tsx",
+      "const x = import(`../features/auth/adapters/" + "$" + "{name}`)",
+    ).includes("computed dependency"),
+  );
+});
+
+test("G2 keeps app routes and pages behind server, presentation, entry and shared", () => {
+  const app = "src/app/(operations)/page.tsx";
+  for (const source of [
+    'import x from "../../features/auth/adapters/store.ts"',
+    'import x from "@/features/operations/application/read"',
+    'import x from "../../features/operations/domain/models"',
+    'import { Pool } from "pg"',
+    'import { betterAuth } from "better-auth"',
+    'import x from "better-auth/api"',
+    'const x = import("../../features/auth/adapters/store.ts")',
+    'import x from "@better-auth/core"',
+    'import x from "../../features/auth/adapters/../adapters/store.ts"',
+  ])
+    assert.ok(
+      boundaryErrors(app, source).some((error) => error.startsWith("app ")),
+      source,
+    );
+  for (const source of [
+    'import x from "../../features/operations/presentation/dashboard"',
+    'import x from "../../features/auth/entry.tsx"',
+    'import x from "@/features/operations/presentation/dashboard"',
+    'import x from "../../server/operations"',
+    'import x from "../../shared/ui/button-link"',
+    'import x from "./local"',
+  ])
+    assert.deepEqual(boundaryErrors(app, source), [], source);
+  assert.deepEqual(
+    boundaryErrors("src/features/auth/adapters/store.ts", 'import { Pool } from "pg"'),
+    [],
   );
 });

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { authLocale } from "../../../features/auth/presentation/copy.ts";
-import { readAuthConfiguration } from "../../../server/auth/config.ts";
+import type { AuthConfiguration } from "../../../server/auth/config.ts";
+import { authConfiguration } from "../../../server/env.ts";
 export function GET(request: Request) {
   const token = new URL(request.url).searchParams.get("token");
-  let configuration: ReturnType<typeof readAuthConfiguration>;
+  let configuration: AuthConfiguration;
   try {
-    configuration = readAuthConfiguration(process.env);
+    configuration = authConfiguration();
   } catch {
     return new Response("Authentication is temporarily unavailable.", {
       status: 503,
