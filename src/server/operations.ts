@@ -7,6 +7,3 @@ export function loadGrafanaDestination() {
 export function loadOperations() {
   return createContainer().operations.read();
 }
-export function loadFeedback() {
-  return createContainer().operations.readFeedback();
-}

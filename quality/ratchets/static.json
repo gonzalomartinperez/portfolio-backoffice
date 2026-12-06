@@ -131,7 +131,7 @@
         "complexity": 11
       },
       {
-        "file": "src/features/operations/adapters/feedback-http.ts",
+        "file": "src/features/feedback/adapters/http.ts",
         "line": 16,
         "complexity": 12
       },
@@ -146,7 +146,7 @@
         "complexity": 36
       },
       {
-        "file": "src/features/operations/presentation/feedback.tsx",
+        "file": "src/features/feedback/presentation/feedback.tsx",
         "line": 28,
         "complexity": 12
       }

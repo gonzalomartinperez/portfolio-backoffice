@@ -1,6 +1,6 @@
 import { readBoundedJson } from "../../../shared/http/bounded-json.ts";
-import type { FeedbackReadPort } from "../application/read-feedback.ts";
-import { parseFeedback } from "./feedback-validate.ts";
+import type { FeedbackReadPort } from "../application/get-feedback.ts";
+import { parseFeedback } from "./validate.ts";
 export function createFeedbackHttp({
   enabled,
   origin,

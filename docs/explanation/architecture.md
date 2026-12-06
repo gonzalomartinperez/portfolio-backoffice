@@ -8,7 +8,9 @@ Presentation receives allowlisted view data, never private URLs, tokens or diagn
 - `operations/application`: a small read port; no React, Next or concrete networking.
 - `operations/adapters`: private HTTP policy, bounded UTF-8 JSON and explicit wire mapping.
 - `operations/presentation`: server dashboard and intentional client preference controls.
-- `auth/domain`, `auth/application`: pure locale/access policy and narrow access/browser-session ports.
+- `feedback/*`: the assistant-feedback summary, split out of operations (own domain, read use case `getFeedback`, bounded HTTP adapter, Ajv validator, server presentation).
+- `auth/domain`, `auth/application`: pure locale/access/permission policy (including the invitation status rule, with the clock passed in) and narrow access, directory (`listAccess`) and browser-session ports.
+- `shared/metric`: `Metric<T>` (available or unavailable, never zero) and `ratio`, the only shared module the pure layers may import (guard test in `tests/unit/boundaries.test.ts`).
 - `auth/adapters`, `auth/presentation`: PostgreSQL/SDK mapping and account UI.
 - `server`: private configuration, the composition root and the Data Access Layer.
 - `server/dal`: the only door to protected data (see below).
@@ -46,7 +48,7 @@ only gate. `session.ts` resolves the live session (`getSession`, memoized per re
 cache stays disabled) and `requireSession` redirects anonymous requests. `authorize.ts` exports
 `authorize(permission)`: a live session whose role holds the permission, otherwise a redirect.
 The permission lattice is pure domain code in `auth/domain/permissions.ts`. One loader per view
-(`overview.ts`, `analytics.ts`, `access.ts`) calls `authorize` first and then the container, so
+(`overview.ts`, `feedback.ts`, `analytics.ts`, `access.ts`) calls `authorize` first and then the container, so
 pages and route handlers import `server/dal` for protected reads and never an adapter or the
 store (guard G2 enforces the page side from PBO-M4-6). `check(permission)` is the non-redirecting
 form for route handlers, which answer 401, 403 or 503 instead of redirecting; `getSession` is

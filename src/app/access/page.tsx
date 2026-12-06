@@ -22,7 +22,7 @@ export default async function AccessPage({
   const copy = authCopy[locale];
   await authorize("access:read");
   const data = await listAccess();
-  if (data.kind === "unavailable")
+  if (data.kind !== "available")
     return (
       <main id="main" lang={languageTag(locale)} className={styles.main}>
         <h1>{copy.access}</h1>
@@ -49,9 +49,9 @@ export default async function AccessPage({
             <li className={styles.row} key={member.id}>
               <span>
                 {member.email} · {member.role === "owner" ? copy.owner : copy.viewer}
-                {member.revoked_at ? ` · ${copy.revoked}` : ""}
+                {member.revokedAt ? ` · ${copy.revoked}` : ""}
               </span>
-              {!member.revoked_at && member.role === "viewer" && (
+              {!member.revokedAt && member.role === "viewer" && (
                 <RevokeControl
                   id={member.id}
                   kind="member"
@@ -71,25 +71,16 @@ export default async function AccessPage({
           {data.invitations.map((invite) => (
             <li className={styles.row} key={invite.id}>
               <span>
-                {invite.email} ·{" "}
-                {invite.consumed_at
-                  ? copy.used
-                  : invite.revoked_at
-                    ? copy.revoked
-                    : invite.expires_at.getTime() < Date.now()
-                      ? copy.expired
-                      : copy.pending}
+                {invite.email} · {copy[invite.status]}
               </span>
-              {!invite.consumed_at &&
-                !invite.revoked_at &&
-                invite.expires_at.getTime() >= Date.now() && (
-                  <RevokeControl
-                    id={invite.id}
-                    kind="invitation"
-                    subject={invite.email}
-                    locale={locale}
-                  />
-                )}
+              {invite.status === "pending" && (
+                <RevokeControl
+                  id={invite.id}
+                  kind="invitation"
+                  subject={invite.email}
+                  locale={locale}
+                />
+              )}
             </li>
           ))}
         </ul>

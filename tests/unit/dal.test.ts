@@ -105,11 +105,12 @@ test("every loader authorizes before it reads: no principal without access reach
   vi.stubGlobal("fetch", fetchSpy);
   const overview = await import("../../src/server/dal/overview.ts");
   const analytics = await import("../../src/server/dal/analytics.ts");
+  const feedback = await import("../../src/server/dal/feedback.ts");
   const access = await import("../../src/server/dal/access.ts");
   const loaders = {
     loadOverview: overview.loadOverview,
     loadOverviewProduct: overview.loadOverviewProduct,
-    loadOverviewFeedback: overview.loadOverviewFeedback,
+    loadFeedback: feedback.loadFeedback,
     loadAnalytics: () => analytics.loadAnalytics({}),
     listAccess: access.listAccess,
   };

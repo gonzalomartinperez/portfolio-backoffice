@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import fc from "fast-check";
 import { test } from "vitest";
-import { parseFeedback } from "../../src/features/operations/adapters/feedback-validate.ts";
+import { parseFeedback } from "../../src/features/feedback/adapters/validate.ts";
 import { feedbackPayload } from "../fixtures/feedback.ts";
 
 const schemaDirectory = "contracts/assistant-api";

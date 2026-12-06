@@ -30,7 +30,12 @@ function sourcePlacement(file: string): SourcePlacement | null {
   const [root, name, layer, ...nested] = relative.split(path.sep);
   if (relative === "proxy.ts") return "proxy";
   if ((root === "app" || root === "server") && name) return root;
-  if (root === "shared" && name && ["ui", "http", "accessibility"].includes(name) && layer)
+  if (
+    root === "shared" &&
+    name &&
+    ["ui", "http", "accessibility", "metric"].includes(name) &&
+    layer
+  )
     return "shared";
   if (root !== "features" || !name || !/^[a-z][a-z0-9-]*$/.test(name)) return null;
   if (layer && /^entry\.(?:[cm]?ts|tsx)$/.test(layer) && nested.length === 0) return "entry";
@@ -182,10 +187,17 @@ export function boundaryErrors(file: string, source: string) {
             destination.replace(/\.ts$/, "") === path.resolve("src/features/auth/adapters/store"))))
     )
       errors.push("client server dependency");
-    if (domain && (!destination || !within(destination, path.join(feature, "domain"))))
+    // `shared/metric` is the one shared module the pure layers may use (Metric<T>, no I/O).
+    const sharedMetric = !!destination && within(destination, path.resolve("src/shared/metric"));
+    if (
+      domain &&
+      !sharedMetric &&
+      (!destination || !within(destination, path.join(feature, "domain")))
+    )
       errors.push("domain dependency");
     if (
       application &&
+      !sharedMetric &&
       (!destination ||
         !["application", "domain"].some((layer) => within(destination, path.join(feature, layer))))
     )

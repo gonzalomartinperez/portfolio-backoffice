@@ -48,10 +48,9 @@ export function Dashboard({
     style: "percent",
     maximumFractionDigits: 1,
   });
+  const budgetShare = insights?.budgetShare;
   const fill =
-    insights?.budgetShare === null || !insights
-      ? 0
-      : Math.min(100, Math.max(0, insights.budgetShare * 100));
+    budgetShare?.kind === "available" ? Math.min(100, Math.max(0, budgetShare.value * 100)) : 0;
   return (
     <main id="main" className={`operations-shell ${styles.shell}`} lang={languageTag(locale)}>
       <header className={`operations-header ${styles.header}`}>
@@ -162,9 +161,9 @@ export function Dashboard({
                 <dd>{format.format(snapshot.executions.completed)}</dd>
                 <dt>{t.completionShare}</dt>
                 <dd>
-                  {insights.completionShare === null
-                    ? t.notAvailable
-                    : percent.format(insights.completionShare)}
+                  {insights.completionShare.kind === "available"
+                    ? percent.format(insights.completionShare.value)
+                    : t.notAvailable}
                 </dd>
               </dl>
             )}
@@ -246,7 +245,9 @@ export function Dashboard({
                   }}
                 >
                   <span>
-                    {insights.budgetShare === null ? "—" : percent.format(insights.budgetShare)}
+                    {insights.budgetShare.kind === "available"
+                      ? percent.format(insights.budgetShare.value)
+                      : "—"}
                   </span>
                 </div>
                 <div>
@@ -254,14 +255,14 @@ export function Dashboard({
                   <p>{t.accounted}</p>
                 </div>
               </div>
-              {insights.budgetShare !== null ? (
+              {insights.budgetShare.kind === "available" ? (
                 <meter
                   className="sr-only"
                   min={0}
                   max={100}
                   value={fill}
                   aria-label={t.budgetShare}
-                  aria-valuetext={percent.format(insights.budgetShare)}
+                  aria-valuetext={percent.format(insights.budgetShare.value)}
                 />
               ) : (
                 <p>{t.zeroBudget}</p>

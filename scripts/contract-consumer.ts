@@ -13,7 +13,7 @@ import {
   reportPeriods,
   reportViewports,
 } from "../src/features/analytics/domain/report.ts";
-import { parseFeedback } from "../src/features/operations/adapters/feedback-validate.ts";
+import { parseFeedback } from "../src/features/feedback/adapters/validate.ts";
 import { parseOperationalSnapshot } from "../src/features/operations/adapters/validate.ts";
 
 const schemaFiles = [
