@@ -23,7 +23,7 @@
   },
   "complexity": {
     "threshold": 10,
-    "count": 27,
+    "count": 25,
     "locations": [
       {
         "file": "scripts/check-boundaries.ts",
@@ -64,16 +64,6 @@
         "file": "scripts/check-project-fixture.ts",
         "line": 24,
         "complexity": 14
-      },
-      {
-        "file": "scripts/check-skills.ts",
-        "line": 22,
-        "complexity": 28
-      },
-      {
-        "file": "scripts/check-skills.ts",
-        "line": 165,
-        "complexity": 84
       },
       {
         "file": "scripts/diff-coverage.ts",

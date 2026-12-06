@@ -9,7 +9,29 @@ not enabled when this policy was written; this policy does not imply that it is 
 Include affected commit/browser, impact and minimal reproduction using fixture data.
 Do not send real credentials, private documents or personal conversation transcripts.
 Do not publish exploit details in an issue before the maintainer has reviewed the report.
-There is no promised response SLA or bounty program.
+There is no bounty program.
+
+## Response targets
+
+This is a single-maintainer showcase repository, so the targets are best effort, counted
+in calendar days from the day a report reaches the address above, and they are not a
+contractual SLA.
+
+| Step | Target |
+| --- | --- |
+| Acknowledge the report | 5 days |
+| Triage: confirm, assign a severity, reply with the plan | 10 days |
+| Fix target, critical (remote compromise, authentication or authorization bypass, secret exposure) | 14 days |
+| Fix target, high | 30 days |
+| Fix target, medium | 90 days |
+| Fix target, low | next scheduled release or declined with a reason |
+
+A known-exploited or reachable vulnerability in a runtime dependency is treated as critical
+and bumped through a normal pull request instead of waiting for the weekly dependency group
+([dependency updates](docs/dependency-updates.md)). If a target will be missed, the reporter
+is told before it passes. After a fix reaches `develop` the reporter is credited unless they
+prefer otherwise. These targets also define the remediation time frames for third-party
+components that [the security controls map](docs/reference/security-controls.md) refers to.
 
 The current `develop` revision is the active review target; this project has not declared
 a production support window. Browser validation is not server authorization. Session,
