@@ -1,10 +1,22 @@
 import { createServer, request, type Server } from "node:http";
 // Test-only reverse proxy. Production routing belongs to vps-ops and its Coolify configuration.
 export function startTestProxy(port: number, webOrigin: string) {
+  const base = new URL(webOrigin);
   const server = createServer((incoming, outgoing) => {
+    // Only origin-form request targets are proxied. An absolute-form URL (http://evil/x) or a
+    // protocol-relative one (//evil/x) would otherwise override the fixed upstream origin.
+    const target = incoming.url ?? "/";
+    if (!target.startsWith("/") || target.startsWith("//") || target.includes("\\")) {
+      outgoing.writeHead(400);
+      outgoing.end();
+      return;
+    }
     const upstream = request(
-      new URL(incoming.url ?? "/", webOrigin),
       {
+        protocol: base.protocol,
+        hostname: base.hostname.replace(/^\[|\]$/g, ""),
+        port: base.port,
+        path: target,
         method: incoming.method,
         headers: incoming.headers,
       },
