@@ -159,6 +159,22 @@ export function compare(
   return out;
 }
 
+/**
+ * Absolute script-transfer budgets (bytes) per route, enforced on every run regardless of the
+ * relative ratchet and its noise margin: `/` must stay at most 170 KB (M3 acceptance, PBO-M3-12).
+ */
+export const ABSOLUTE_SCRIPT_BYTES: Record<string, number> = { "/": 170_000 };
+
+/** Failures for measured routes over an absolute budget; never lowered by --write or noise. */
+export function absoluteFailures(measured: Record<string, Metrics>): string[] {
+  return Object.entries(ABSOLUTE_SCRIPT_BYTES).flatMap(([route, budget]) => {
+    const actual = measured[route]?.scriptBytes;
+    return actual !== undefined && actual > budget
+      ? [`${route} scriptBytes: ${actual} exceeds the absolute budget ${budget}`]
+      : [];
+  });
+}
+
 /** Ratchet update for --write: a value moves only in the favourable direction or is added. */
 export function tighten(
   baseline: Baseline,
@@ -390,9 +406,17 @@ function checkRatchet(
 async function main() {
   const options = parse(process.argv.slice(2));
   const measured = await readMeasured(options);
-  let failed = false;
+  const absolute = absoluteFailures(measured);
+  for (const line of absolute) console.error(`regression absolute budget: ${line}`);
+  let failed = absolute.length > 0;
   for (const { path, keys } of Object.values(ratchetFiles))
-    failed = checkRatchet(options, measured, path, keys) || failed;
+    failed =
+      checkRatchet(
+        { ...options, write: options.write && absolute.length === 0 },
+        measured,
+        path,
+        keys,
+      ) || failed;
   process.exitCode = failed ? 1 : 0;
 }
 
