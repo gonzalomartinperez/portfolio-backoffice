@@ -24,7 +24,7 @@ export default async function AccessPage({
     data = await getAuthRuntime().store.list();
   } catch {
     return (
-      <main id="main" lang={languageTag(locale)} className={styles.main}>
+      <main id="main" tabIndex={-1} lang={languageTag(locale)} className={styles.main}>
         <h1>{copy.access}</h1>
         <p role="status">{copy.unavailable}</p>
         <a className={styles.link} href={`/?locale=${locale}`}>
@@ -34,7 +34,12 @@ export default async function AccessPage({
     );
   }
   return (
-    <main id="main" lang={languageTag(locale)} className={`${styles.main} ${styles.stack}`}>
+    <main
+      id="main"
+      tabIndex={-1}
+      lang={languageTag(locale)}
+      className={`${styles.main} ${styles.stack}`}
+    >
       <a className={styles.link} href={`/?locale=${locale}`}>
         {copy.back}
       </a>
@@ -68,32 +73,36 @@ export default async function AccessPage({
         <h2 id="invitations-title" tabIndex={-1}>
           {copy.invitations}
         </h2>
-        <ul className={styles.list}>
-          {data.invitations.map((invite) => (
-            <li className={styles.row} key={invite.id}>
-              <span>
-                {invite.email} ·{" "}
-                {invite.consumed_at
-                  ? copy.used
-                  : invite.revoked_at
-                    ? copy.revoked
-                    : invite.expires_at.getTime() < Date.now()
-                      ? copy.expired
-                      : copy.pending}
-              </span>
-              {!invite.consumed_at &&
-                !invite.revoked_at &&
-                invite.expires_at.getTime() >= Date.now() && (
-                  <RevokeControl
-                    id={invite.id}
-                    kind="invitation"
-                    subject={invite.email}
-                    locale={locale}
-                  />
-                )}
-            </li>
-          ))}
-        </ul>
+        {data.invitations.length === 0 ? (
+          <p>{copy.noInvitations}</p>
+        ) : (
+          <ul className={styles.list}>
+            {data.invitations.map((invite) => (
+              <li className={styles.row} key={invite.id}>
+                <span>
+                  {invite.email} ·{" "}
+                  {invite.consumed_at
+                    ? copy.used
+                    : invite.revoked_at
+                      ? copy.revoked
+                      : invite.expires_at.getTime() < Date.now()
+                        ? copy.expired
+                        : copy.pending}
+                </span>
+                {!invite.consumed_at &&
+                  !invite.revoked_at &&
+                  invite.expires_at.getTime() >= Date.now() && (
+                    <RevokeControl
+                      id={invite.id}
+                      kind="invitation"
+                      subject={invite.email}
+                      locale={locale}
+                    />
+                  )}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </main>
   );

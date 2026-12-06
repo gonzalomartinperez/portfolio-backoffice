@@ -6,6 +6,7 @@ import {
   composite,
   contrastRatio,
   measureTheme,
+  motionViolations,
   parseColor,
   parseTokens,
   resolveToken,
@@ -93,4 +94,33 @@ test("the ratchet fails on a drop, a new below-WCAG pair and a missing baseline"
   assert.deepEqual(better.failures, []);
   assert.equal(better.hints.length, 2);
   assert.equal(compareToBaseline({ new: ok["a on b"] }, baseline, "dark").failures.length, 3);
+});
+
+test("the motion lint accepts transform and opacity and rejects anything else", () => {
+  assert.deepEqual(
+    motionViolations(
+      ".a { transition: opacity 140ms ease, transform var(--d); } .b { transition: none !important; }",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    motionViolations("@keyframes k { from { opacity: 0 } to { opacity: 1; transform: none } }"),
+    [],
+  );
+  assert.equal(motionViolations(".a { transition: box-shadow 140ms; }").length, 1);
+  assert.equal(motionViolations(".a { transition: opacity 1s, color 1s; }").length, 1);
+  assert.equal(motionViolations(".a { transition: all 1s; }").length, 1);
+  assert.deepEqual(motionViolations(".a { transition: 140ms opacity; }"), []);
+  assert.equal(motionViolations(".a { -webkit-transition: box-shadow 1s; }").length, 1);
+  assert.equal(motionViolations(".a { TRANSITION: color 1s; }").length, 1);
+  assert.equal(motionViolations("@-webkit-keyframes k { to { height: 0 } }").length, 1);
+  assert.equal(motionViolations(".a { transition-property: width, opacity; }").length, 1);
+  assert.equal(motionViolations("@keyframes k { to { height: 0 } }").length, 1);
+});
+
+test("the shipped stylesheets pass the motion lint and keep the transition token at 300 ms or less", () => {
+  assert.deepEqual(motionViolations(readFileSync("src/shared/ui/button.module.css", "utf8")), []);
+  assert.deepEqual(motionViolations(css), []);
+  const duration = /--duration-transition:\s*(\d+)ms/.exec(css)?.[1];
+  assert.ok(Number(duration) <= 300);
 });

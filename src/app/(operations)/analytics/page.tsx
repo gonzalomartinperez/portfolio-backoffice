@@ -23,7 +23,7 @@ export default async function Page({
   const t = productCopy[locale];
   const reportText = reportCopy[locale];
   return (
-    <main id="main" lang={languageTag(locale)} className="operations-shell">
+    <main id="main" tabIndex={-1} lang={languageTag(locale)} className="operations-shell">
       <header className="operations-header">
         <div>
           <p className="eyebrow">GMP / Backoffice</p>
