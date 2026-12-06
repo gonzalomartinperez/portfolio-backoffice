@@ -84,6 +84,13 @@ function sha256(text: string): string {
 }
 
 // Maps contain no ref metadata; the CLI replaces this default with its requested ref.
+function isIncomplete(
+  schemas: ConsumerReport["schemas"],
+  examples: ConsumerReport["examples"],
+): boolean {
+  return schemas.every((row) => row.upstreamSha256 === null) || examples.length === 0;
+}
+
 export function checkConsumer(
   upstream: Map<string, string>,
   local: Map<string, string>,
@@ -117,7 +124,7 @@ export function checkConsumer(
       });
     }
   }
-  const incomplete = schemas.every((row) => row.upstreamSha256 === null) || examples.length === 0;
+  const incomplete = isIncomplete(schemas, examples);
   return {
     apiRef: "develop",
     schemas,
