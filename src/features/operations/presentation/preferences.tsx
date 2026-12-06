@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState } from "react";
-import { type ThemePreference, themeCookieValue } from "../../../shared/ui/theme.ts";
+import { type ThemePreference, themeCookieValue } from "#shared/ui/theme.ts";
 import { type OperationsLocale, operationsCopy } from "./copy";
 import styles from "./workbench.module.css";
 export function Preferences({

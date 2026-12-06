@@ -1,7 +1,7 @@
-import styles from "../../features/auth/presentation/auth.module.css";
-import { getDocumentLocale } from "../../server/auth/session.ts";
-import { ButtonLink } from "../../shared/ui/button-link";
-import { languageTag } from "../../shared/ui/intl.ts";
+import styles from "#features/auth/presentation/auth.module.css";
+import { getDocumentLocale } from "#server/auth/session.ts";
+import { ButtonLink } from "#shared/ui/button-link.tsx";
+import { languageTag } from "#shared/ui/intl.ts";
 export const metadata = {
   title: "Privacy / Privacidad — Portfolio backoffice",
   robots: { index: false, follow: false },

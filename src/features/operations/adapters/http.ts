@@ -1,4 +1,4 @@
-import { readBoundedJson } from "../../../shared/http/bounded-json.ts";
+import { readBoundedJson } from "#shared/http/bounded-json.ts";
 import type { OperationsPort } from "../application/read.ts";
 import type { OperationalRead } from "../domain/models.ts";
 import { parseOperationalSnapshot } from "./validate.ts";

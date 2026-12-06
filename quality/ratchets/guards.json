@@ -1,0 +1,12 @@
+{
+  "$comment": "Guard ratchets (PBO-M4-6). presentationOverLimit: lines of src/features/*/presentation files above the 200-line limit (G6); tokenLiterals: colour literals per file under src/ (G10, report mode until the token pipeline lands). Values may only fall; scripts/guards.ts ratchetErrors compares them.",
+  "presentationOverLimit": {
+    "src/features/analytics/presentation/report-copy.ts": 222,
+    "src/features/analytics/presentation/report.tsx": 332,
+    "src/features/operations/presentation/dashboard.tsx": 302
+  },
+  "tokenLiterals": {
+    "src/app/style.css": 54,
+    "src/features/auth/presentation/auth.module.css": 1
+  }
+}

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { kitEnabled } from "../../server/kit.ts";
-import { Button } from "../../shared/ui/button.tsx";
+import { kitEnabled } from "#server/kit.ts";
+import { Button } from "#shared/ui/button.tsx";
 
 export const metadata = {
   title: "Component kit — Portfolio backoffice",

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { numberFormat } from "../../../shared/ui/intl.ts";
+import { numberFormat } from "#shared/ui/intl.ts";
 import { dailyTotals, type EventName, eventNames, type ProductSnapshot } from "../domain/models";
 import { productCopy } from "./copy";
 import styles from "./metrics.module.css";

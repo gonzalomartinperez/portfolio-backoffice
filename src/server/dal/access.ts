@@ -2,7 +2,7 @@ import "server-only";
 import {
   type AccessListing,
   listAccess as listAccessUseCase,
-} from "../../features/auth/application/list-access.ts";
+} from "#features/auth/application/list-access.ts";
 import { getAuthRuntime } from "../auth/session.ts";
 import { authorize } from "./authorize.ts";
 

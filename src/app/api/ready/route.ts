@@ -1,5 +1,5 @@
-import { readiness } from "../../../server/auth/session";
-import { buildInfo, SCHEMA_VERSION } from "../../../server/build-info";
+import { readiness } from "#server/auth/session.ts";
+import { buildInfo, SCHEMA_VERSION } from "#server/build-info.ts";
 
 export async function GET() {
   const ready = await readiness();

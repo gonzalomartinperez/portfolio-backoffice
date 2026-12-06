@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { Button } from "../../../shared/ui/button";
-import { ButtonLink } from "../../../shared/ui/button-link";
-import { languageTag, numberFormat } from "../../../shared/ui/intl.ts";
-import type { ThemePreference } from "../../../shared/ui/theme.ts";
-import { SignOut } from "../../auth/entry";
+import { SignOut } from "#features/auth/entry.tsx";
+import { Button } from "#shared/ui/button.tsx";
+import { ButtonLink } from "#shared/ui/button-link.tsx";
+import { languageTag, numberFormat } from "#shared/ui/intl.ts";
+import type { ThemePreference } from "#shared/ui/theme.ts";
 import { summarizeOperations } from "../domain/insights";
 import type { OperationalRead } from "../domain/models";
 import { SnapshotChart } from "./charts";

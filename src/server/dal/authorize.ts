@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import type { Access } from "../../features/auth/domain/access.ts";
-import { allows, type Permission } from "../../features/auth/domain/permissions.ts";
+import type { Access } from "#features/auth/domain/access.ts";
+import { allows, type Permission } from "#features/auth/domain/permissions.ts";
 import { getSession, requireSession } from "./session.ts";
 
 export type Decision =

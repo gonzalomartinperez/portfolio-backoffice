@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Button } from "../../../shared/ui/button.tsx";
+import { Button } from "#shared/ui/button.tsx";
 import type { BrowserSessionPort } from "../application/browser-session.ts";
 import styles from "./auth.module.css";
 import { type AuthLocale, authCopy } from "./copy.ts";

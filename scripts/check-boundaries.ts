@@ -1,11 +1,15 @@
 import path from "node:path";
 import ts from "@typescript/typescript6";
+import { guardErrors } from "./guards.ts";
 
 const within = (file: string, directory: string) =>
   file === directory || file.startsWith(directory + path.sep);
 function destinationFor(file: string, specifier: string): string | null {
   if (specifier.startsWith(".")) return path.resolve(path.dirname(file), specifier);
   if (specifier.startsWith("@/")) return path.resolve("src", specifier.slice(2));
+  for (const prefix of ["server", "shared", "features"])
+    if (specifier.startsWith(`#${prefix}/`))
+      return path.resolve("src", prefix, specifier.slice(prefix.length + 2));
   return null;
 }
 const serverPath = (file: string) => within(file, path.resolve("src/server"));
@@ -157,6 +161,23 @@ function appDependencyErrors(
     : ["app feature dependency"];
 }
 
+// The pure layers: domain depends on its own domain, application on its own application and
+// domain. `shared/metric` is the one shared module both may use (Metric<T>, no I/O).
+function pureLayerError(
+  domain: boolean,
+  application: boolean,
+  feature: string,
+  destination: string | null,
+): string | null {
+  if (!domain && !application) return null;
+  if (destination && within(destination, path.resolve("src/shared/metric"))) return null;
+  const allowed = domain ? ["domain"] : ["application", "domain"];
+  const inside =
+    !!destination && allowed.some((layer) => within(destination, path.join(feature, layer)));
+  if (inside) return null;
+  return domain ? "domain dependency" : "application dependency";
+}
+
 export function boundaryErrors(file: string, source: string) {
   const filename = path.resolve(file);
   const placement = sourcePlacement(filename);
@@ -187,21 +208,8 @@ export function boundaryErrors(file: string, source: string) {
             destination.replace(/\.ts$/, "") === path.resolve("src/features/auth/adapters/store"))))
     )
       errors.push("client server dependency");
-    // `shared/metric` is the one shared module the pure layers may use (Metric<T>, no I/O).
-    const sharedMetric = !!destination && within(destination, path.resolve("src/shared/metric"));
-    if (
-      domain &&
-      !sharedMetric &&
-      (!destination || !within(destination, path.join(feature, "domain")))
-    )
-      errors.push("domain dependency");
-    if (
-      application &&
-      !sharedMetric &&
-      (!destination ||
-        !["application", "domain"].some((layer) => within(destination, path.join(feature, layer))))
-    )
-      errors.push("application dependency");
+    const pure = pureLayerError(domain, application, feature, destination);
+    if (pure) errors.push(pure);
     if (
       presentation &&
       ((destination && within(destination, path.join(feature, "adapters"))) ||
@@ -296,6 +304,7 @@ export function boundaryErrors(file: string, source: string) {
   }
   inspect(tree);
   errors.push(...environmentErrors(filename, source));
+  errors.push(...guardErrors(filename, source));
   for (const name of source.match(/NEXT_PUBLIC_[A-Z_]+/g) ?? [])
     errors.push(`public environment variable: ${name}`);
   return errors;

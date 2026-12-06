@@ -1,5 +1,5 @@
-import { check } from "../../../server/dal/authorize";
-import { loadOperationsFor } from "../../../server/dal/overview";
+import { check } from "#server/dal/authorize.ts";
+import { loadOperationsFor } from "#server/dal/overview.ts";
 export const dynamic = "force-dynamic";
 export async function GET() {
   const decision = await check("operations:read");

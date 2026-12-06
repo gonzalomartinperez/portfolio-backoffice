@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { dateTimeFormat, displayNames, numberFormat } from "../../../shared/ui/intl.ts";
+import { dateTimeFormat, displayNames, numberFormat } from "#shared/ui/intl.ts";
 import type { ProductTarget } from "../domain/models";
 import type { ProductReport } from "../domain/report";
 import { productCopy } from "./copy";

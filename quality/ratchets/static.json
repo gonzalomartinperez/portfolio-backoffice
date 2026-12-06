@@ -116,7 +116,7 @@
         "complexity": 12
       },
       {
-        "file": "src/features/analytics/presentation/selection.ts",
+        "file": "src/features/analytics/application/selection.ts",
         "line": 12,
         "complexity": 15
       },

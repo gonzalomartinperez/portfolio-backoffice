@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { reportSelection } from "../src/features/analytics/presentation/selection.ts";
+import { reportSelection } from "../src/features/analytics/application/selection.ts";
 import { feedbackPayload } from "../tests/fixtures/feedback.ts";
 import { operationalPayload } from "../tests/fixtures/operations.ts";
 import { productPayload } from "../tests/fixtures/product-analytics.ts";

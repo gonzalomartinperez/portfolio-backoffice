@@ -1,13 +1,13 @@
 import { Suspense } from "react";
-import { ProductOverview } from "../../features/analytics/presentation/overview";
-import { FeedbackOverview } from "../../features/feedback/presentation/feedback";
-import { Dashboard } from "../../features/operations/presentation/dashboard";
-import { getAuthLocale, getThemePreference } from "../../server/auth/session";
-import { loadFeedback } from "../../server/dal/feedback";
-import { loadOverview, loadOverviewProduct } from "../../server/dal/overview";
-import { requireSession } from "../../server/dal/session";
-import { environment } from "../../server/env.ts";
-import { SectionSkeleton } from "../../shared/ui/route-states";
+import { ProductOverview } from "#features/analytics/presentation/overview.tsx";
+import { FeedbackOverview } from "#features/feedback/presentation/feedback.tsx";
+import { Dashboard } from "#features/operations/presentation/dashboard.tsx";
+import { getAuthLocale, getThemePreference } from "#server/auth/session.ts";
+import { loadFeedback } from "#server/dal/feedback.ts";
+import { loadOverview, loadOverviewProduct } from "#server/dal/overview.ts";
+import { requireSession } from "#server/dal/session.ts";
+import { environment } from "#server/env.ts";
+import { SectionSkeleton } from "#shared/ui/route-states.tsx";
 export const dynamic = "force-dynamic";
 
 type Locale = "en" | "es";

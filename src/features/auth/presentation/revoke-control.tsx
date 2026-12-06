@@ -1,7 +1,7 @@
 "use client";
 import { useId, useRef, useState } from "react";
-import { revokeAccess } from "../../../server/auth/actions.ts";
-import { Button } from "../../../shared/ui/button.tsx";
+import { revokeAccess } from "#server/auth/actions.ts";
+import { Button } from "#shared/ui/button.tsx";
 import styles from "./auth.module.css";
 import { type AuthLocale, authCopy } from "./copy.ts";
 export function RevokeControl({

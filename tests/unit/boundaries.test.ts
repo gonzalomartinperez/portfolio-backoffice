@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "vitest";
 import {
+  boundaryErrors as allBoundaryErrors,
   architectureSourceFile,
-  boundaryErrors,
   moduleGraphErrors,
   PROCESS_ENV_ALLOWED,
   processEnvReads,
 } from "../../scripts/check-boundaries.ts";
+
+// The subpath-import rule (guards.ts) has its own test; these cases exercise the layer rules.
+const boundaryErrors = (file: string, source: string) =>
+  allBoundaryErrors(file, source).filter((error) => !error.startsWith("relative import climbs"));
 
 test("unknown source placements fail closed even without imports", () => {
   for (const file of [
@@ -330,6 +334,8 @@ test("G2 keeps app routes and pages behind server, presentation, entry and share
     'const x = import("../../features/auth/adapters/store.ts")',
     'import x from "@better-auth/core"',
     'import x from "../../features/auth/adapters/../adapters/store.ts"',
+    // Protected data goes through server/dal; the lower-level readers are off limits (G2).
+    'import x from "../../server/operations"',
   ])
     assert.ok(
       boundaryErrors(app, source).some((error) => error.startsWith("app ")),
@@ -339,7 +345,7 @@ test("G2 keeps app routes and pages behind server, presentation, entry and share
     'import x from "../../features/operations/presentation/dashboard"',
     'import x from "../../features/auth/entry.tsx"',
     'import x from "@/features/operations/presentation/dashboard"',
-    'import x from "../../server/operations"',
+    'import x from "../../server/dal/overview"',
     'import x from "../../shared/ui/button-link"',
     'import x from "./local"',
   ])

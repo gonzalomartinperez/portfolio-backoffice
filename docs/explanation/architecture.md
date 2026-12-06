@@ -62,6 +62,22 @@ G9 (`scripts/check-actions.ts`, `tests/unit/action-pipeline.test.ts`) enumerates
 modules and fails when an exported action does not `await authorize(...)` as a top-level
 statement, with negative fixtures for the skipped, conditional, un-awaited and impostor forms.
 
+## Guards G2 to G10
+
+`scripts/guards.ts` holds the rules that are not about layers, run for every file under `src/` by
+`check-boundaries.ts` and tested with negative fixtures in `tests/unit/guards.test.ts`. G2: pages and
+routes import protected data only from `server/dal` (plus typed settings, build info, the kit switch,
+the auth route body and the session request helpers; never `getAuthRuntime`). G3: a presentation file
+imports another feature only through its `entry`. G4: server code and adapters never import
+presentation (the report selection helper moved to `analytics/application`). G5: `pg`, `better-auth`,
+`ajv` and `recharts` stay in their layers. G6: only an allowlisted set of files declares
+`"use client"`, and presentation files over 200 lines are ratcheted. G8: every non-builtin import is a
+declared package. G10 counts colour literals per file (report mode, ratcheted; the token pipeline in
+M4-7 drives it to zero). `quality/ratchets/guards.json` holds the two ratchets, which only fall.
+Relative imports may climb one level; deeper ones use the `#server/*`, `#shared/*` and `#features/*`
+subpath imports (`package.json` `imports`, resolved by TypeScript 7 with no extra config).
+`noImplicitOverride` is on.
+
 ## Access management without framework coupling
 
 `auth/domain/access.ts` owns access values, revocation targets and email policy.

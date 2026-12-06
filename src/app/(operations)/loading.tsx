@@ -1,5 +1,5 @@
-import { getDocumentLocale } from "../../server/auth/session";
-import { routeStateCopy, SectionSkeleton } from "../../shared/ui/route-states";
+import { getDocumentLocale } from "#server/auth/session.ts";
+import { routeStateCopy, SectionSkeleton } from "#shared/ui/route-states.tsx";
 
 // Not a <main>: while the page streams in, React keeps this fallback next to the incoming page,
 // whose own main#main must stay the only main landmark and skip-link target.
