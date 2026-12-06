@@ -16,6 +16,8 @@
 - [Runtime baseline](reference/runtime-baseline.md)
 - [Backoffice conventions](reference/backoffice-conventions.md)
 - [Repository settings](reference/repository-settings.md)
+- [Threat model](reference/threat-model.md)
+- [Security controls (OWASP ASVS 5.0.0)](reference/security-controls.md)
 - [Design system](design-system.md)
 - [Dependency updates](dependency-updates.md)
 - [Release checklist](release-checklist.md)
