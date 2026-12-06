@@ -81,17 +81,17 @@ All P0 and P1 findings that do not need the new architecture.
 | ID | Task | Effort | Status |
 |---|---|---|---|
 | PBO-M3-1 | Fix the lint info and any new findings from the M2 tools; delete the dead exports and files that knip reports. | S, 1 h | done (#150, `bbbfc1f`) |
-| PBO-M3-2 | Performance: load Recharts through a lazy client wrapper (dynamic import, after intersection) so `/` ships no chart chunk; drop the redundant chart (the table already carries the data) in favour of a minimal server-rendered bar until M5. | M, 5 h | done (this PR; server-rendered, so `/` has no chart chunk at all) |
-| PBO-M3-3 | Audit trail: migration `0002` (runtime role `INSERT, SELECT` only; `request_id`, `actor_hash`), record sign-in, admission, denial, link, sign-out; integration test that the runtime role cannot `UPDATE` or `DELETE`. | M, 4 h | done (this PR) |
-| PBO-M3-4 | CSP with per-request nonce, HSTS, theme cookie rendered server-side, delete the inline theme script; header snapshot updated; invitation token transport decision recorded (ADR 0015). | M, 4 h | todo |
-| PBO-M3-5 | `loading.tsx`, `error.tsx`, `not-found.tsx`, `global-error.tsx`; per-section `<Suspense>`. | S, 2 h | done (this PR) |
-| PBO-M3-6 | Readiness returns `version` and `schema_version`; liveness returns `version`; contract test. | S, 1 h | done (this PR) |
-| PBO-M3-7 | `<html lang>` from cookie; one locale `es-419`; `Intl` with explicit `timeZone: "UTC"`; grep test forbids `es-AR`. | S, 2 h | done (this PR) |
-| PBO-M3-8 | Self-hosted fonts through `next/font/local` (removes build-time network fetch); update licences. | S, 1 h | done (this PR) |
-| PBO-M3-9 | Docs: README per template, Diataxis moves, ADR move to `docs/decisions/`, archive `docs/verification/`, delete dated handoffs, CHANGELOG, SUPPORT, CODE_OF_CONDUCT, CODEOWNERS. | M, 4 h | todo |
-| PBO-M3-10 | Delete the historical public-chat contract artifacts and the `COPY contracts/types.d.ts` line; contracts move to `contracts/assistant-api/` with SHA-256 manifest. | S, 2 h | done (this PR) |
+| PBO-M3-2 | Performance: load Recharts through a lazy client wrapper (dynamic import, after intersection) so `/` ships no chart chunk; drop the redundant chart (the table already carries the data) in favour of a minimal server-rendered bar until M5. | M, 5 h | done (#154, `1487cdc`; server-rendered, so `/` has no chart chunk at all) |
+| PBO-M3-3 | Audit trail: migration `0002` (runtime role `INSERT, SELECT` only; `request_id`, `actor_hash`), record sign-in, admission, denial, link, sign-out; integration test that the runtime role cannot `UPDATE` or `DELETE`. | M, 4 h | done (#159, `44d91f9`) |
+| PBO-M3-4 | CSP with per-request nonce, HSTS, theme cookie rendered server-side, delete the inline theme script; header snapshot updated; invitation token transport decision recorded (ADR 0015). | M, 4 h | done (#165, `5f1df05`) |
+| PBO-M3-5 | `loading.tsx`, `error.tsx`, `not-found.tsx`, `global-error.tsx`; per-section `<Suspense>`. | S, 2 h | done (#158, `0161d41`; reached `develop` through the stacked #164 and #165) |
+| PBO-M3-6 | Readiness returns `version` and `schema_version`; liveness returns `version`; contract test. | S, 1 h | done (#152, `7a90e0f`) |
+| PBO-M3-7 | `<html lang>` from cookie; one locale `es-419`; `Intl` with explicit `timeZone: "UTC"`; grep test forbids `es-AR`. | S, 2 h | done (#164, `a391c2d`) |
+| PBO-M3-8 | Self-hosted fonts through `next/font/local` (removes build-time network fetch); update licences. | S, 1 h | done (#155, `b6ca40a`) |
+| PBO-M3-9 | Docs: README per template, Diataxis moves, ADR move to `docs/decisions/`, archive `docs/verification/`, delete dated handoffs, CHANGELOG, SUPPORT, CODE_OF_CONDUCT, CODEOWNERS. | M, 4 h | done (#161 `56ff5d3` and #162 `4734ac0`) |
+| PBO-M3-10 | Delete the historical public-chat contract artifacts and the `COPY contracts/types.d.ts` line; contracts move to `contracts/assistant-api/` with SHA-256 manifest. | S, 2 h | done (#156, `7194848`) |
 | PBO-M3-11 | Open the API ticket for a historical operations contract (PBO-D17). | S, 1 h | todo |
-| PBO-M3-12 | Re-score (first scorecard since M2) and tighten ratchets. | S, 2 h | todo |
+| PBO-M3-12 | Re-score (first scorecard since M2) and tighten ratchets. | S, 2 h | todo (PR #172 open, conflicting) |
 
 - **Acceptance**: P0-1..P0-5 and P1-1..P1-11 closed with evidence; `/` mobile Lighthouse median at least 85 and first-load JS at most 170 KB gz excluding the lazy chunk; sign-in mobile at least 90; strict CSP with no console violations; audit append-only proven by integration test; ratchets updated downward; no regression versus M2 (`scorecard.json` diff); PBO-M3-9: `docs:check` green, README generated from the template with 0 `readme-template` check findings, 0 dated handoff files, ADRs under `docs/decisions/`; PBO-M3-11: the API ticket URL is recorded in `progress.md` and linked from README PBO-D17; Lighthouse gates (`/` mobile median at least 0.85, sign-in mobile at least 0.90) enforce from M3; `checkpoint/M3`.
 - **Risks**: nonce CSP with Next requires dynamic rendering (all authenticated pages already are); Recharts lazy loading shifts layout (reserve height, CLS at most 0.05); migration `0002` needs a coordinated grant on the shared Postgres (vps-ops, MV only; locally in tests).
