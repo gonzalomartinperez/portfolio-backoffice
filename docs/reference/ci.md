@@ -264,7 +264,8 @@ Both are enforced from the first run on the ratchet baseline, the values measure
 runner (PBO-M2-9); they tighten at M3 and M5. Allowed noise before a median is a regression:
 performance 5 points, accessibility and best practices 0, total blocking time x1.5 + 50 ms,
 largest contentful paint x1.25 + 100 ms, layout shift +0.02, script bytes +1 % + 512 B. A
-ratchet route that was not measured fails. The job keeps only the numeric
+ratchet route that was not measured fails. Independently of the ratchet, `/` above the absolute
+170,000 B script budget (`ABSOLUTE_SCRIPT_BYTES`) fails, so relative noise cannot hide a breach. The job keeps only the numeric
 `budget-summary` artifact (14 days). To record better values from that artifact:
 `node scripts/lighthouse-gate.ts --from summary.json --write` (values only move in the
 favourable direction). Locally: `npm run build`, an isolated fixture database as in the README,
@@ -374,9 +375,9 @@ manual dispatch and on pull requests that change the workflow. It mutates the wh
 concurrency 4 (budget 90 minutes) and runs
 `npm run mutation:gate -- --full --ratchet quality/ratchets/mutation.json`, which adds the
 committed floors to the fixed thresholds. The baseline, measured on the runner on 2026-11-14
-over 1,591 mutants in about 3 minutes (CI run 43646475028): overall 74.73 % (floor 72, two
-points under for run-to-run variance, and below the 75 "low" mark, so raising it is M3+ test
-work) and permission module 98.94 % (floor 85). No-coverage
+over 1,591 mutants in about 3 minutes (CI run 43646475028): overall 74.73 % (floor 74 since 2026-12-05, PBO-M3-12, after two
+green develop full runs measured 74.73 again; it was 72. It stays below the 75 "low" mark, so
+reaching that is M3+ test work) and permission module 98.94 % (floor 85). No-coverage
 mutants count against the score; compile errors, runtime errors, ignored and pending mutants do
 not. JSON and HTML reports stay under ignored `reports/mutation/`; the workflow keeps the JSON
 report for 14 days.

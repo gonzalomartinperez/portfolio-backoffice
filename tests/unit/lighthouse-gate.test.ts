@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import {
+  ABSOLUTE_SCRIPT_BYTES,
+  absoluteFailures,
   compare,
   LIGHTHOUSE_METRICS,
   type Metrics,
@@ -135,4 +137,21 @@ test("readSummary rejects a non-numeric metric", () => {
   const bad = join(directory, "bad.json");
   writeFileSync(bad, JSON.stringify({ routes: { "/": { ...metrics(), tbt: "slow" } } }));
   assert.throws(() => readSummary(bad), /tbt is not a number/);
+});
+
+test("a / bundle over 170 KB fails the absolute gate even when the relative ratchet allows it", () => {
+  assert.equal(ABSOLUTE_SCRIPT_BYTES["/"], 170_000);
+  // A stale, loose ratchet (the 2026-11-14 value) tolerates 266,569 B plus noise...
+  const stale = { "/": { scriptBytes: 266_569 } };
+  const over = { "/": metrics({ scriptBytes: 170_001 }) };
+  assert.deepEqual(compare(over, stale, ["scriptBytes"]).failures, []);
+  // ...but the absolute budget still fails it.
+  assert.match(
+    absoluteFailures(over).join("\n"),
+    /\/ scriptBytes: 170001 exceeds the absolute budget 170000/,
+  );
+  assert.deepEqual(absoluteFailures({ "/": metrics({ scriptBytes: 170_000 }) }), []);
+  assert.deepEqual(absoluteFailures({ "/": metrics({ scriptBytes: 155_131 }) }), []);
+  // Routes without an absolute budget and unmeasured routes are not judged here.
+  assert.deepEqual(absoluteFailures({ "/analytics": metrics({ scriptBytes: 900_000 }) }), []);
 });
