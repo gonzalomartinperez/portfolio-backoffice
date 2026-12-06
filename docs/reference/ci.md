@@ -18,7 +18,7 @@ release tag in a comment.
 | build | this repository | code, contract, workflow | Build the image once as a tarball artifact with its SHA-256; file-listing and secret checks before upload |
 | scan | this repository | code, contract, workflow | Load that tarball; container-structure-test, dockle, Grype (fixable HIGH/CRITICAL fail) and a Syft CycloneDX SBOM artifact |
 | container | this repository | code, contract, workflow | Load that tarball; migrated readiness, bounded runtime, anonymous workload and SIGTERM |
-| browser | this repository | code, contract, workflow | Load that tarball and run the Playwright suite against it with the PostgreSQL service |
+| browser | this repository | code, contract, workflow | Matrix of five jobs: shards 1-4 each load the tarball and run a quarter of the Playwright suite (`--shard=N/4`) against their own PostgreSQL service; shard 0 runs only the visual baseline |
 | mutation | this repository | code, contract, workflow | StrykerJS on changed scoped files in pull requests; explicit no-op on other events |
 | ci-gate | shared `ci-gate` action | always | Fails unless every selected job succeeded; a skipped job passes only when classify did not select it |
 
@@ -67,6 +67,23 @@ accessibility case in both operational fixture modes. Public CI uploads only syn
 screenshots, for seven days; images, logs, environment files, sessions, invitation links,
 traces, Playwright blob reports and database dumps are never uploaded.
 
+### Browser sharding
+
+The `browser` job is a matrix (`fail-fast: false`) so the Playwright suite no longer runs in one
+~6.5 minute job. Shards 1-4 each install the image, start their own PostgreSQL service and
+container, and run `--shard=N/4` for the available fixture and again for `operational failure`.
+`fullyParallel` makes Playwright split by test, and the `setup` and `cleanup` dependency projects
+run in every shard (they are not part of the partition). Shard 0 only runs the `visual-*`
+projects in the pinned Playwright container, which need a fresh database. `ci-gate` still needs
+the single job id `browser`, so the required context stays `ci-gate`; GitHub reports the matrix
+as `Browser tests (0)` to `Browser tests (4)`.
+
+Completeness is checked in the job, not assumed: each shard compares `playwright test --list
+--shard=N/4` with the tests its blob report says it executed, and shard 1 also checks that the
+four shard lists are disjoint and equal the unsharded list
+(`scripts/check-browser-shards.ts`, tests in `tests/unit/check-browser-shards.test.ts`). To change
+the shard count edit the `shard` matrix list and `SHARD_TOTAL` together.
+
 ### Browser journeys, projects and reports
 
 Browser tests live in journey files under `tests/browser/` (`access-control`, `owner-overview`,
@@ -88,9 +105,10 @@ and narrow-viewport journeys also carry `@mobile`.
 - The unavailable-state fixture is selected with `--grep "operational failure"`, the available
   one with `--grep-invert "operational failure"`; the `setup` project still runs under both.
 - On CI the reporters are `list` and `blob` (locally `list` and `html`), and traces are off.
-  The blob reports stay on the runner, ready for `npx playwright merge-reports` when the job
-  is sharded; they are not uploaded, because failure attachments (`error-context.md` page
-  snapshots) can contain a fixture invitation link.
+  The blob reports stay on the runner, where each shard merges its own with
+  `npx playwright merge-reports --reporter=json` for the completeness check below; they are not
+  uploaded, because failure attachments (`error-context.md` page snapshots) can contain a
+  fixture invitation link.
 - `failOnFlakyTests` is on for runs targeting `main`, which includes the release pull request
   (`GITHUB_BASE_REF` or `GITHUB_REF` is main, or a `main` merge-queue ref), and when
   `PLAYWRIGHT_FAIL_ON_FLAKY=1`; on other pull requests a test that passes only on its one

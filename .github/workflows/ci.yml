@@ -491,6 +491,14 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      # Shards 1-4 split the Playwright suite (--shard=N/4); shard 0 runs only the visual
+      # baseline, which needs a fresh database. Every shard reports, so none is cancelled.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+        include:
+          - shard: 0
     env:
       BACKOFFICE_ORIGIN: http://localhost:3107
       BETTER_AUTH_SECRET: public-fixture-only-at-least-32-characters
@@ -499,7 +507,8 @@ jobs:
       GOOGLE_CLIENT_SECRET: public-fixture-secret
       GITHUB_CLIENT_ID: public-fixture-client
       GITHUB_CLIENT_SECRET: public-fixture-secret
-      CI_JOB_ID: browser
+      CI_JOB_ID: browser-${{ matrix.shard }}
+      SHARD_TOTAL: '4'
       CI_POSTGRES_HOST: postgres
     services:
       postgres:
@@ -573,6 +582,7 @@ jobs:
             --cap-drop ALL --security-opt no-new-privileges \
             portfolio-backoffice:rc node scripts/auth-migrate.ts
       - name: Prepare all reviewed browser engines
+        if: matrix.shard != 0
         run: npx --no-install playwright install --with-deps --only-shell chromium firefox webkit
       - name: Start the exact image with isolated fixture configuration
         run: |
@@ -585,6 +595,7 @@ jobs:
             --cap-drop ALL --security-opt no-new-privileges \
             -p 127.0.0.1:3108:3000 portfolio-backoffice:rc
       - name: Compare the pre-redesign visual baseline in the pinned Playwright container
+        if: matrix.shard == 0
         # Runs first, on the fresh fixture database (no invitations yet). Same image and digest
         # that generated tests/browser/__screenshots__ (PBO-M2-4); host network reaches the
         # PostgreSQL service port, the image on 3108 and the operations fixture on 8117.
@@ -601,24 +612,56 @@ jobs:
           PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
       - name: Verify real-database authorization, operations and accessibility
         # Desktop chromium, firefox and webkit in every role plus the iPhone 15 WebKit profile for
-        # the @mobile journeys (Pixel 7 runs in the nightly); the `setup` project is a dependency.
-        run: npm run test:browser -- --project="chromium-*" --project="firefox-*" --project="webkit-*" --project=iphone-15 --grep-invert "operational failure" --output test-results/available
+        # the @mobile journeys (Pixel 7 runs in the nightly); the `setup` project is a dependency
+        # and runs in every shard. Each shard owns its PostgreSQL service and container.
+        if: matrix.shard != 0
+        run: npm run test:browser -- --project="chromium-*" --project="firefox-*" --project="webkit-*" --project=iphone-15 --shard="$SHARD/$SHARD_TOTAL" --grep-invert "operational failure" --output test-results/available
         env:
+          SHARD: ${{ matrix.shard }}
           WEB_UPSTREAM: http://127.0.0.1:3108
           PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report/available
-          PLAYWRIGHT_BLOB_OUTPUT_NAME: available.zip
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: available-${{ matrix.shard }}.zip
       - name: Verify operational failure without shared mutable fixtures
-        run: npm run test:browser -- --project="chromium-*" --project="firefox-*" --project="webkit-*" --project=iphone-15 --grep "operational failure" --output test-results/unavailable
+        if: matrix.shard != 0
+        run: npm run test:browser -- --project="chromium-*" --project="firefox-*" --project="webkit-*" --project=iphone-15 --shard="$SHARD/$SHARD_TOTAL" --grep "operational failure" --output test-results/unavailable
         env:
+          SHARD: ${{ matrix.shard }}
           WEB_UPSTREAM: http://127.0.0.1:3108
           OPERATIONS_FIXTURE_MODE: unavailable
           PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report/unavailable
-          PLAYWRIGHT_BLOB_OUTPUT_NAME: unavailable.zip
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: unavailable-${{ matrix.shard }}.zip
+      - name: Prove this shard ran every test it was assigned and the shards cover the suite
+        # Compares the executed blob report with `--list` for the same shard, and (shard 1 only)
+        # checks that the four shard lists are disjoint and add up to the unsharded list, so no
+        # test is skipped by the split. Only test identities are read.
+        if: matrix.shard != 0
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          projects=(--project="chromium-*" --project="firefox-*" --project="webkit-*" --project=iphone-15)
+          list_tests() { # output name, filter flag, shard (empty for the whole suite)
+            npx --no-install playwright test --list --reporter=json "${projects[@]}" "$2" "operational failure" ${3:+--shard="$3"} > "$RUNNER_TEMP/$1.json"
+          }
+          for run in available unavailable; do
+            if [ "$run" = available ]; then flag=--grep-invert; else flag=--grep; fi
+            list_tests "$run-expected" "$flag" "$SHARD/$SHARD_TOTAL"
+            npx --no-install playwright merge-reports --reporter=json "blob-report/$run" > "$RUNNER_TEMP/$run-executed.json"
+            node scripts/check-browser-shards.ts executed "$RUNNER_TEMP/$run-expected.json" "$RUNNER_TEMP/$run-executed.json"
+            if [ "$SHARD" = 1 ]; then
+              list_tests "$run-full" "$flag" ""
+              shard_lists=()
+              for n in $(seq 1 "$SHARD_TOTAL"); do
+                list_tests "$run-$n" "$flag" "$n/$SHARD_TOTAL"
+                shard_lists+=("$RUNNER_TEMP/$run-$n.json")
+              done
+              node scripts/check-browser-shards.ts partition "$RUNNER_TEMP/$run-full.json" "${shard_lists[@]}"
+            fi
+          done
       - name: Retain synthetic UI screenshots (never session files or traces)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: backoffice-ui-screenshots
+          name: backoffice-ui-screenshots-${{ matrix.shard }}
           path: test-results/**/*.png
           retention-days: 7
           if-no-files-found: ignore

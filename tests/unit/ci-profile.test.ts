@@ -296,3 +296,29 @@ test("the Node 26 job is informational during the dual-version window (E10)", ()
   assert.ok(!list(field(workflow(), "jobs", "ci-gate", "needs")).includes("node-next"));
   assert.equal(job.if, "contains(fromJSON(needs.classify.outputs.jobs), 'static')");
 });
+
+test("the browser job is a complete shard matrix and never uploads blob reports", () => {
+  const job = record(field(workflow(), "jobs", "browser"));
+  const matrix = record(field(job, "strategy", "matrix"));
+  assert.equal(field(job, "strategy", "fail-fast"), false);
+  const shards = list(matrix.shard).map(Number);
+  assert.deepEqual(
+    shards,
+    Array.from({ length: shards.length }, (_, index) => index + 1),
+  );
+  assert.equal(field(job, "env", "SHARD_TOTAL"), String(shards.length));
+  assert.deepEqual(matrix.include, [{ shard: 0 }]);
+  const steps = list(job.steps).map(record);
+  const named = (fragment: string) =>
+    steps.find((step) => text(step.name ?? "").includes(fragment));
+  // Shard 0 runs only the visual baseline; every other step of the suite skips it.
+  assert.equal(named("pre-redesign visual baseline")?.if, "matrix.shard == 0");
+  for (const fragment of ["Verify real-database", "Verify operational failure", "Prove this shard"])
+    assert.equal(named(fragment)?.if, "matrix.shard != 0", fragment);
+  for (const step of steps.filter((step) => String(step.uses ?? "").includes("upload-artifact")))
+    assert.doesNotMatch(
+      JSON.stringify(field(step, "with", "path")),
+      /blob-report|\.zip/,
+      "blob reports can hold invitation links and are never uploaded",
+    );
+});
