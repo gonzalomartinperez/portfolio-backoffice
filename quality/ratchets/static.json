@@ -23,7 +23,7 @@
   },
   "complexity": {
     "threshold": 10,
-    "count": 25,
+    "count": 23,
     "locations": [
       {
         "file": "scripts/check-boundaries.ts",
@@ -119,16 +119,6 @@
         "file": "src/features/analytics/application/selection.ts",
         "line": 12,
         "complexity": 15
-      },
-      {
-        "file": "src/features/auth/adapters/store.ts",
-        "line": 20,
-        "complexity": 18
-      },
-      {
-        "file": "src/features/auth/adapters/store.ts",
-        "line": 105,
-        "complexity": 11
       },
       {
         "file": "src/features/feedback/adapters/http.ts",

@@ -42,9 +42,9 @@ test("log calls in src/ pass only static literals free of emails, tokens, IPs an
   assert.deepEqual(
     found.map(({ file, call }) => `${file} ${call}`),
     [
-      "src/features/auth/adapters/audit.ts console.error(",
-      "src/features/auth/adapters/audit.ts console.error(",
-      "src/features/auth/adapters/audit.ts console.error(",
+      "src/features/audit/adapters/pg-audit-trail.ts console.error(",
+      "src/features/audit/adapters/pg-audit-trail.ts console.error(",
+      "src/features/audit/adapters/pg-audit-trail.ts console.error(",
       "src/server/auth/runtime.ts console.error(",
     ],
     "a new log call needs review: add it here only with literal-only arguments",

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "vitest";
-import { actorHash, requestIdFrom } from "../../src/features/auth/adapters/audit.ts";
+import { actorHash } from "../../src/features/audit/adapters/actor-hash.ts";
+import { requestIdFrom } from "../../src/features/audit/adapters/request-id.ts";
 
 const secret = "unit-test-secret-at-least-32-characters";
 

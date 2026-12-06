@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { test } from "vitest";
-import type { AuditTrail } from "../../src/features/auth/adapters/audit.ts";
+import type { AuditTrail } from "../../src/features/audit/application/audit-trail.ts";
 import { createAccessStore } from "../../src/features/auth/adapters/store.ts";
 
 // list() maps database rows to the domain records the use case and the page consume.
@@ -30,7 +30,7 @@ test("list maps snake_case rows to camelCase domain records and types the role",
           };
     },
   } as unknown as Pool;
-  const store = createAccessStore(pool, "owner@example.test", {} as AuditTrail);
+  const store = createAccessStore(pool, "owner@example.test", {} as AuditTrail<PoolClient>);
   assert.deepEqual(await store.list(), {
     members: [
       { id: "u1", email: "owner@example.test", role: "owner", revokedAt: null },
