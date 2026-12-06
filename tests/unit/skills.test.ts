@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  chmodSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -147,6 +148,63 @@ test("catalog rejects drift, escapes, malformed metadata and stale commands", ()
       path.join(root, ".claude/skills/extra"),
     );
     assert.match(validateSkills(root).errors.join("\n"), /discovery catalogs differ/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("skill body checks reject unusable script references and accept valid ones", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "web-skill-references-"));
+  try {
+    const skill = ".agents/skills/web-change-backoffice";
+    cpSync(skill, path.join(root, skill), { recursive: true, verbatimSymlinks: true });
+    mkdirSync(path.join(root, ".claude/skills"), { recursive: true });
+    symlinkSync(
+      "../../.agents/skills/web-change-backoffice",
+      path.join(root, ".claude/skills/web-change-backoffice"),
+    );
+    writeFileSync(path.join(root, "package.json"), '{"scripts":{"known":"x"}}');
+    writeFileSync(path.join(root, "CLAUDE.md"), "@AGENTS.md\n");
+    mkdirSync(path.join(root, "scripts"));
+    for (const name of ["tool.ts", "tool.mts", "tool.js", "tool.sh", "tool.py"])
+      writeFileSync(path.join(root, "scripts", name), "");
+    chmodSync(path.join(root, "scripts/tool.py"), 0o755);
+    const entry = path.join(root, skill, "SKILL.md");
+    const frontmatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(readFileSync(entry, "utf8"));
+    assert.ok(frontmatter);
+    const original = `${frontmatter[0]}Body.\n`;
+    writeFileSync(entry, original);
+    assert.deepEqual(validateSkills(root).errors, []);
+    for (const [line, expected] of [
+      ["`node scripts/missing.ts`", /Missing executable resource: scripts\/missing\.ts/],
+      ["`scripts/tool.ts`", /Directly invoked script is not executable/],
+      ["`node scripts/tool.js`", /Unsupported script invocation/],
+      ["`bash scripts/tool.ts`", /Unsupported script invocation/],
+      ["npm run known and npm run absent", /Unknown npm command: absent/],
+      ["![image](missing.png)", /Missing or external reference: missing\.png/],
+      ["`node scripts/../../escape.ts`", /Missing executable resource/],
+      ["`node scripts/tool.ts` then `node scripts/absent.mts`", /Missing executable resource/],
+    ] satisfies Array<[string, RegExp]>) {
+      writeFileSync(entry, `${original}\n${line}\n`);
+      const { errors } = validateSkills(root);
+      assert.equal(errors.length, 1);
+      assert.match(errors.join("\n"), expected);
+    }
+    writeFileSync(entry, `${original}\n[bad](%E0%A4%A)\n\`scripts/tool.ts\`\n`);
+    const aborted = validateSkills(root).errors;
+    assert.equal(aborted.length, 1);
+    assert.match(aborted.join("\n"), /URI malformed/);
+    for (const line of [
+      "`node scripts/tool.ts --flag`",
+      "`node scripts/tool.mts`",
+      "`bash scripts/tool.sh`",
+      "`./scripts/tool.py`",
+      "npm run known",
+      "[site](https://example.com) and [anchor](#top)",
+    ]) {
+      writeFileSync(entry, `${original}\n${line}\n`);
+      assert.deepEqual(validateSkills(root).errors, []);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

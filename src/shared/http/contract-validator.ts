@@ -1,0 +1,42 @@
+import Ajv from "ajv";
+
+type Schema = Record<string, unknown>;
+
+/**
+ * Hand validators required every declared key; the generated schemas leave defaulted keys
+ * optional. Closed objects (`additionalProperties: false`) therefore require all properties, so
+ * a payload missing any key is rejected exactly as before.
+ */
+function requireEveryKey(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(requireEveryKey);
+  if (typeof node !== "object" || node === null) return node;
+  const copy: Schema = Object.fromEntries(
+    Object.entries(node).map(([key, value]) => [key, requireEveryKey(value)]),
+  );
+  const properties = copy.properties;
+  if (copy.additionalProperties === false && typeof properties === "object" && properties)
+    copy.required = Object.keys(properties);
+  return copy;
+}
+
+/**
+ * Compiles a committed JSON Schema into a boolean validator at start-up. The schema is never
+ * mutated; defaults are not applied and unknown keywords fail compilation. The generated
+ * schemas use only the draft-07 subset, so the lighter core class is enough, and
+ * meta-schema validation is skipped (`contract:check` pins the schema bytes) to keep the
+ * compile cost under 50 ms (measured in tests; importing Ajv itself is extra).
+ * `requireAll` must be set per contract, only when its hand validator required every key.
+ */
+export function compileContract(
+  schema: Schema,
+  { requireAll }: { requireAll: boolean },
+): (value: unknown) => boolean {
+  const ajv = new Ajv({
+    strict: true,
+    strictTypes: false,
+    useDefaults: false,
+    validateSchema: false,
+  });
+  const validate = ajv.compile(requireAll ? (requireEveryKey(schema) as Schema) : schema);
+  return (value) => validate(value);
+}
