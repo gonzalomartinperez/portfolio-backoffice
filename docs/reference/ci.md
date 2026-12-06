@@ -109,12 +109,12 @@ no serious or critical violation, then no violation at all (`expectNoWcagViolati
 `keyboard.spec.ts` covers the skip link, visible focus on primary controls and reduced motion;
 `reflow.spec.ts` checks no horizontal overflow (document, body and elements in `main`, except
 intentional scrollers) at 320 and 640 CSS px (400 % and 200 % zoom of
-1280 px) in en and es. Dialog Escape and focus restoration stay in `access-control.spec.ts`.
+1280 px) plus 1920 px, in en and es. Dialog Escape and focus restoration stay in `access-control.spec.ts`.
 
 ### Visual regression baseline (pre-redesign)
 
 `tests/browser/visual.spec.ts` (tag `@visual`) captures the **current** UI as the safety net for
-M3-M4: overview, analytics, access, sign-in (EN and ES) and privacy (EN), each in dark and light at
+M3-M4: overview, analytics, access, sign-in and privacy (EN and ES), each in dark and light at
 390, 768 and 1440 px, full page, with reduced motion and CSS animations disabled
 (`maxDiffPixelRatio` 0.002). The baselines in `tests/browser/__screenshots__/` are labelled
 pre-redesign and are re-approved at M5. The `visual-*` projects exist only with `VISUAL=1`, and the
