@@ -40,6 +40,7 @@
 - [0006 Project backoffice](decisions/0006-project-backoffice.md)
 - [0007 Canonical server composition](decisions/0007-canonical-server-composition.md)
 - [0008 Vitest test runner](decisions/0008-vitest-test-runner.md)
+- [0017 Observability: logger, request id and SLOs](decisions/0017-observability-logger-request-id-slo.md)
 
 ## Evidence
 
