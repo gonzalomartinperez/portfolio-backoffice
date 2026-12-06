@@ -5,13 +5,13 @@ change and the evidence, and the owner runs the command. This page lists every s
 foundation needs, its current state (observed 2026-11-14 with `gh api`) and the exact command.
 Run each command from a shell authenticated as `gonzalomartinperez`.
 
-| Setting | State on 2026-11-14 | Owner action |
+| Setting | State | Owner action |
 | --- | --- | --- |
 | Dependabot security-update PRs (OD-22) | disabled | none |
 | Dependabot alerts (OD-22) | enabled (`vulnerability-alerts` returns 204) | none |
 | Private vulnerability reporting (PBO-D16) | disabled | enable (step 1) |
 | Required status check | `ci-gate` through the `standard-develop` and `standard-main` rulesets; no classic protection (observed 2026-12-06 with `gh api`) | done (step 2) |
-| Standard rulesets | none (dry run: `standard-develop`, `standard-main`, `standard-release-tags` would be created) | apply `develop` and tags now, `main` at M7 (step 2) |
+| Standard rulesets | `standard-develop`, `standard-main` and `standard-release-tags` active (observed 2026-12-06 with `gh api`) | done (step 2) |
 | CodeQL default setup | not configured | enable (step 3) |
 | Immutable releases | off | enable before the first release (step 4) |
 | `production` environment | does not exist | create with a required reviewer (step 5) |
@@ -30,25 +30,19 @@ vulnerability reporting), adds it to `standards.lock` and removes the personal m
 
 ## 2. Required check and rulesets
 
-The rulesets require only `ci-gate` and the transitional `Required checks` alias job is deleted.
-The original order was:
+Done. The three standard rulesets are active and require only `ci-gate` (strict); no classic
+branch protection remains and the transitional `Required checks` alias job is deleted from
+`ci.yml`. Caveat: `main` (v1) has no `ci-gate` workflow, so a hotfix PR based on `main` cannot
+report the required context; the M7 promotion from `develop` can. Hotfixes follow the owner's
+explicit authorization rule.
 
-1. Apply the standard rulesets for `develop` and tags (the `main` ruleset waits for M7, because
-   `ci-gate` reaches `main` only with the M7 promotion and the ruleset would block that PR's base):
+To re-apply the rulesets:
 
-   ```bash
-   ES=$(mktemp -d)
-   git clone --depth 1 --branch v1.0.0 https://github.com/gonzalomartinperez/engineering-standards.git "$ES"
-   "$ES/scripts/apply-rulesets.sh" --repo gonzalomartinperez/portfolio-backoffice --flow release
-   ```
-
-   The script applies all three rulesets of the release flow; until M7, apply with `--apply`
-   and then delete `standard-main`, or keep the classic `main` protection only and run the script
-   at M7.
-2. Remove `Required checks` from the classic `develop` protection (keep the rest) and confirm a
-   new PR is mergeable on `ci-gate` alone. Done; the alias job is deleted from `ci.yml`.
-3. At M7, after the promotion PR merges, apply `standard-main` and drop the classic `main`
-   protection's `Required checks`.
+```bash
+ES=$(mktemp -d)
+git clone --depth 1 --branch v1.0.0 https://github.com/gonzalomartinperez/engineering-standards.git "$ES"
+"$ES/scripts/apply-rulesets.sh" --repo gonzalomartinperez/portfolio-backoffice --flow release
+```
 
 ## 3. CodeQL default setup
 
