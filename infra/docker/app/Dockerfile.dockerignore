@@ -17,6 +17,9 @@
 !contracts/assistant-api/product-analytics-v2.types.d.ts
 !contracts/assistant-api/product-analytics-v2.schema.json
 !contracts/assistant-api/feedback.types.d.ts
+!contracts/assistant-api/feedback.schema.json
+!contracts/assistant-api/operations.schema.json
+!contracts/assistant-api/product-analytics.schema.json
 !scripts/
 !scripts/auth-migrate.ts
 !scripts/prepare-runtime.ts

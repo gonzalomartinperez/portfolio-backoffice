@@ -1,5 +1,7 @@
 import styles from "../../features/auth/presentation/auth.module.css";
+import { getDocumentLocale } from "../../server/auth/session.ts";
 import { ButtonLink } from "../../shared/ui/button-link";
+import { languageTag } from "../../shared/ui/intl.ts";
 export const metadata = {
   title: "Privacy / Privacidad — Portfolio backoffice",
   robots: { index: false, follow: false },
@@ -13,7 +15,7 @@ const en = {
   access:
     "Google or GitHub authenticates your account. The application stores verified email, name, provider/account identifiers, membership and invitation/access audit records in its authentication database. OAuth tokens are encrypted at rest by the application. Better Auth session records may contain network address and browser information for authentication; these are separate from product analytics.",
   cookies:
-    "Host-scoped, HttpOnly session cookies support sign-in. Sessions expire after eight hours and may renew while active. OAuth state cookies support the sign-in flow. Theme is saved locally; the selected language uses a preference cookie. There are no advertising or session-replay tools. Signing out ends the active session; it does not erase membership or audit records.",
+    "Host-scoped, HttpOnly session cookies support sign-in. Sessions expire after eight hours and may renew while active. OAuth state cookies support the sign-in flow. The theme (dark, light or system) is stored in a preference cookie for one year, and the server reads it to render the page without a flash; the selected language uses a preference cookie too. There are no advertising or session-replay tools. Signing out ends the active session; it does not erase membership or audit records.",
   metricsTitle: "Metrics and third parties",
   metrics:
     "Product analytics is disabled by default. If separately approved and enabled, it reports bounded portfolio interactions without visitor identifiers or raw conversation content: per-event random IDs expire after 24 hours; daily aggregates cover seven UTC days. Country remains unknown. Network processing and infrastructure logs are separate from these aggregates.",
@@ -32,7 +34,7 @@ const es: typeof en = {
   access:
     "Google o GitHub autentica tu cuenta. La aplicación guarda correo verificado, nombre, identificadores de cuenta y proveedor, permisos e historial de invitaciones y acceso en su base de autenticación. La aplicación cifra los tokens OAuth almacenados. Los registros de sesión de Better Auth pueden incluir dirección de red e información del navegador para la autenticación; son independientes de las métricas de producto.",
   cookies:
-    "Las cookies de sesión HttpOnly, limitadas al host, permiten iniciar sesión. Las sesiones vencen a las ocho horas y pueden renovarse durante el uso. Las cookies de estado OAuth permiten completar el acceso. El tema se guarda localmente; el idioma elegido usa una cookie de preferencia. No hay herramientas publicitarias ni de grabación de sesiones. Cerrar sesión termina la sesión activa; no elimina permisos ni registros de auditoría.",
+    "Las cookies de sesión HttpOnly, limitadas al host, permiten iniciar sesión. Las sesiones vencen a las ocho horas y pueden renovarse durante el uso. Las cookies de estado OAuth permiten completar el acceso. El tema (oscuro, claro o sistema) se guarda un año en una cookie de preferencia, y el servidor la lee para mostrar la página sin parpadeo; el idioma elegido también usa una cookie de preferencia. No hay herramientas publicitarias ni de grabación de sesiones. Cerrar sesión termina la sesión activa; no elimina permisos ni registros de auditoría.",
   metricsTitle: "Métricas y terceros",
   metrics:
     "Las métricas de producto están desactivadas por defecto. Si se aprueban y activan por separado, muestran interacciones limitadas del portfolio sin identificadores de visitantes ni conversaciones: los identificadores aleatorios de cada evento vencen a las 24 horas; los agregados diarios abarcan siete días UTC. El país permanece desconocido. El procesamiento de red y los registros de infraestructura son independientes de estos agregados.",
@@ -42,15 +44,11 @@ const es: typeof en = {
     "Comunícate con el responsable mediante la página de contacto del portfolio para consultar por acceso, corrección o eliminación. Revocar permisos impide nuevos accesos; no significa que todos los registros de auditoría y respaldos se borren de inmediato. La retención de auditoría, el vencimiento de respaldos, la región de alojamiento y las obligaciones legales aplicables deben confirmarse antes de producción. Este aviso no afirma certificaciones legales ni una exención por no usar cookies de seguimiento.",
   contact: "Contactar al responsable",
 };
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const locale = (await searchParams).locale === "es" ? "es" : "en";
+export default async function Page() {
+  const locale = await getDocumentLocale();
   const t = locale === "es" ? es : en;
   return (
-    <main id="main" lang={locale} className={styles.main}>
+    <main id="main" lang={languageTag(locale)} className={styles.main}>
       <article className={`${styles.card} ${styles.stack}`}>
         <h1>{t.title}</h1>
         <p>{t.intro}</p>
