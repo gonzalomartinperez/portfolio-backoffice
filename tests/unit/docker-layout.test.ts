@@ -92,6 +92,7 @@ test("each context fails closed for private, unrelated and secret-shaped inputs"
     "src/app/page.tsx",
     "scripts/auth-migrate.ts",
     "migrations/001-access.sql",
+    "migrations/002-audit.sql",
   ]) {
     assert.ok(admitted(file, appPolicy), file);
   }
@@ -119,7 +120,7 @@ test("CI and dependency discovery select owned recipes and never build a sibling
 });
 
 test("current documented builds use explicit recipes and root context", () => {
-  for (const file of ["README.md", "docs/deployment-contract.md"]) {
+  for (const file of ["docs/tutorials/first-run.md", "docs/reference/deployment-contract.md"]) {
     const commands = [...readFileSync(file, "utf8").matchAll(/docker build(?:x build)?[^`\n]+/g)];
     assert.ok(commands.length > 0, file);
     for (const [command] of commands) {
