@@ -154,42 +154,56 @@ function option(argv: string[], name: string): string | undefined {
   return value;
 }
 
+function parseArgs(argv: string[]): { repo: string; runs: number } {
+  const repo = option(argv, "--repo") ?? "gonzalomartinperez/portfolio-backoffice";
+  if (!/^[\w-][\w.-]*\/[\w-][\w.-]*$/.test(repo)) throw new Error("--repo must be owner/name");
+  const runs = Number(option(argv, "--runs") ?? 30);
+  if (!Number.isInteger(runs) || runs < 1 || runs > 100) throw new Error("--runs must be 1-100");
+  return { repo, runs };
+}
+
+function readingLine(runClass: string, r: ClassReading): string {
+  return `${runClass}: ${r.runs} runs, p50 ${r.p50Minutes} min (budget ${r.budgetP50Minutes}), p95 ${r.p95Minutes} min (budget ${r.budgetP95Minutes}), queue p50 ${r.queueP50Minutes} min, ${r.withinBudget ? "within" : "over"} budget`;
+}
+
+/** Baseline values only fall: keep the lower of the committed and the new p50 and p95. */
+export function lowered(
+  baselineFile: Record<string, unknown>,
+  readings: Partial<Record<RunClass, ClassReading>>,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...record(baselineFile.baseline ?? {}) };
+  for (const [runClass, reading] of Object.entries(readings)) {
+    const previous = field(baselineFile, "baseline", runClass);
+    const lower = (key: "p50Minutes" | "p95Minutes") => {
+      const old = field(previous, key);
+      return typeof old === "number" ? Math.min(old, reading[key]) : reading[key];
+    };
+    merged[runClass] = {
+      ...reading,
+      p50Minutes: lower("p50Minutes"),
+      p95Minutes: lower("p95Minutes"),
+    };
+  }
+  return merged;
+}
+
 export function main(
   argv: string[],
   fetch: Fetch = ghFetch,
   baselinePath = "quality/ratchets/ci-duration.json",
 ): number {
-  const repo = option(argv, "--repo") ?? "gonzalomartinperez/portfolio-backoffice";
-  if (!/^[\w-][\w.-]*\/[\w-][\w.-]*$/.test(repo)) throw new Error("--repo must be owner/name");
-  const runs = Number(option(argv, "--runs") ?? 30);
-  if (!Number.isInteger(runs) || runs < 1 || runs > 100) throw new Error("--runs must be 1-100");
+  const { repo, runs } = parseArgs(argv);
   const baselineFile = record(JSON.parse(readFileSync(baselinePath, "utf8")));
   const budgets = budgetsFrom(JSON.parse(readFileSync(".github/ci-profile.json", "utf8")));
   const readings = summarize(collect(repo, runs, fetch), budgets);
   if (Object.keys(readings).length === 0) throw new Error("No successful pull-request runs found");
-  for (const [runClass, r] of Object.entries(readings))
-    console.log(
-      `${runClass}: ${r.runs} runs, p50 ${r.p50Minutes} min (budget ${r.budgetP50Minutes}), p95 ${r.p95Minutes} min (budget ${r.budgetP95Minutes}), queue p50 ${r.queueP50Minutes} min, ${r.withinBudget ? "within" : "over"} budget`,
-    );
+  for (const [runClass, reading] of Object.entries(readings))
+    console.log(readingLine(runClass, reading));
   if (argv.includes("--write")) {
-    // Baseline values only fall: keep the lower of the committed and the new p50 and p95.
-    const merged: Record<string, unknown> = { ...record(baselineFile.baseline ?? {}) };
-    for (const [runClass, reading] of Object.entries(readings)) {
-      const previous = field(baselineFile, "baseline", runClass);
-      const lower = (key: "p50Minutes" | "p95Minutes") => {
-        const old = field(previous, key);
-        return typeof old === "number" ? Math.min(old, reading[key]) : reading[key];
-      };
-      merged[runClass] = {
-        ...reading,
-        p50Minutes: lower("p50Minutes"),
-        p95Minutes: lower("p95Minutes"),
-      };
-    }
     const next = {
       ...baselineFile,
       measuredAt: new Date().toISOString().slice(0, 10),
-      baseline: merged,
+      baseline: lowered(baselineFile, readings),
     };
     writeFileSync(baselinePath, `${JSON.stringify(next, null, 2)}\n`);
     console.log(`Wrote ${baselinePath}`);
