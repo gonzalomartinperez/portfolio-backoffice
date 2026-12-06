@@ -39,7 +39,7 @@ Logging and Error Handling.
 | --- | --- | --- | --- | --- |
 | V7.1.1, V7.3.1 | Sessions expire after 8 hours; the expiry is refreshed after 1 hour of use | partially: configured; the authentication page states 8 hours but not the sliding refresh or an inactivity versus absolute split | [authentication](../explanation/authentication.md); `src/server/auth/runtime.ts` (`session`) | `tests/unit/better-auth-advisories.test.ts` |
 | V7.3.2 | Absolute maximum session lifetime | gap: the sliding expiry has no absolute cap | `src/server/auth/runtime.ts` | none |
-| V7.2.1 | Session verification is always done by the backend, with the cookie cache disabled, so a cookie alone never grants access | met | `src/server/auth/session.ts` (`getAccess`) | `tests/unit/authz-matrix.test.ts` |
+| V7.2.1 | Session verification is always done by the backend, with the cookie cache disabled, so a cookie alone never grants access | met | `src/server/dal/session.ts` (`getSession`) | `tests/unit/authz-matrix.test.ts` |
 | V7.2.2, V7.2.3 | Sessions are random, database-backed reference tokens, not static keys | partially: provided by Better Auth, not independently tested here | `src/server/auth/runtime.ts` | `tests/integration/auth.test.ts` (session issuance) |
 | V7.2.4 | A new session is created at sign-in | partially: created by the library in `session.create`, not asserted as a rotation | `src/server/auth/runtime.ts` (`session.create.before`) | `tests/integration/auth.test.ts` |
 | V7.4.1 | Sign-out deletes the session row; no test asserts that the session is unusable afterwards (the test only checks the sign-out response) | partially | `src/features/auth/adapters/browser-session.ts`; `src/server/auth/runtime.ts` (`session.delete.after`) | `tests/integration/auth.test.ts` |

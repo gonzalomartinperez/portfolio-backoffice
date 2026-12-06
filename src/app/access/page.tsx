@@ -3,7 +3,9 @@ import styles from "../../features/auth/presentation/auth.module.css";
 import { authCopy, authLocale } from "../../features/auth/presentation/copy.ts";
 import { InviteForm } from "../../features/auth/presentation/invite-form.tsx";
 import { RevokeControl } from "../../features/auth/presentation/revoke-control.tsx";
-import { getAuthLocale, getAuthRuntime, requireOwner } from "../../server/auth/session.ts";
+import { getAuthLocale } from "../../server/auth/session.ts";
+import { listAccess } from "../../server/dal/access.ts";
+import { authorize } from "../../server/dal/authorize.ts";
 import { languageTag } from "../../shared/ui/intl.ts";
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -18,11 +20,9 @@ export default async function AccessPage({
   const params = await searchParams;
   const locale = params.locale ? authLocale(params.locale) : await getAuthLocale();
   const copy = authCopy[locale];
-  await requireOwner();
-  let data: Awaited<ReturnType<ReturnType<typeof getAuthRuntime>["store"]["list"]>>;
-  try {
-    data = await getAuthRuntime().store.list();
-  } catch {
+  await authorize("access:read");
+  const data = await listAccess();
+  if (data.kind === "unavailable")
     return (
       <main id="main" lang={languageTag(locale)} className={styles.main}>
         <h1>{copy.access}</h1>
@@ -32,7 +32,6 @@ export default async function AccessPage({
         </a>
       </main>
     );
-  }
   return (
     <main id="main" lang={languageTag(locale)} className={`${styles.main} ${styles.stack}`}>
       <a className={styles.link} href={`/?locale=${locale}`}>
