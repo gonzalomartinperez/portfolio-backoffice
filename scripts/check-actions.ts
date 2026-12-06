@@ -105,19 +105,20 @@ function authorizesFirst(statements: readonly ts.Statement[]): boolean {
   return false;
 }
 
+const declaresAuthorize = (node: ts.Node): boolean =>
+  (ts.isVariableDeclaration(node) && node.name.getText() === "authorize") ||
+  (ts.isFunctionDeclaration(node) && node.name?.text === "authorize") ||
+  (ts.isFunctionLike(node) &&
+    node.parameters.some((parameter) => parameter.name.getText() === "authorize"));
+
 // `authorize` must be the DAL import: no parameter or local may shadow it.
-function shadowsAuthorize(node: ts.FunctionLikeDeclaration): boolean {
-  let found = node.parameters.some((parameter) => parameter.name.getText() === "authorize");
+function shadowsAuthorize(root: ts.FunctionLikeDeclaration): boolean {
+  let found = false;
   const visit = (child: ts.Node) => {
-    if (ts.isFunctionLike(child) && child !== node) {
-      if (child.parameters.some((parameter) => parameter.name.getText() === "authorize"))
-        found = true;
-    }
-    if (ts.isVariableDeclaration(child) && child.name.getText() === "authorize") found = true;
-    if (ts.isFunctionDeclaration(child) && child.name?.text === "authorize") found = true;
+    if (declaresAuthorize(child)) found = true;
     ts.forEachChild(child, visit);
   };
-  visit(node);
+  visit(root);
   return found;
 }
 
@@ -141,41 +142,49 @@ function inlineDirective(tree: ts.SourceFile): boolean {
   return found;
 }
 
+type ExportedAction = { name: string; fn: ts.FunctionLikeDeclaration | undefined };
+
+const isExported = (statement: ts.Statement): boolean =>
+  ts.canHaveModifiers(statement) &&
+  !!ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+
+const isOpaqueExport = (statement: ts.Statement): boolean =>
+  ts.isExportAssignment(statement) || (ts.isExportDeclaration(statement) && !statement.isTypeOnly);
+
+function declaredFunction(declaration: ts.VariableDeclaration) {
+  const init = declaration.initializer;
+  return init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) ? init : undefined;
+}
+
+function actionsOf(statement: ts.Statement): ExportedAction[] {
+  if (isOpaqueExport(statement)) return [{ name: "re-export or default", fn: undefined }];
+  if (!isExported(statement)) return [];
+  if (ts.isFunctionDeclaration(statement))
+    return [{ name: statement.name?.text ?? "default", fn: statement }];
+  if (!ts.isVariableStatement(statement)) return [];
+  return statement.declarationList.declarations.map((declaration) => ({
+    name: declaration.name.getText(),
+    fn: declaredFunction(declaration),
+  }));
+}
+
+// The runtime exports of a "use server" module; opaque forms (default, re-export) have no body.
+const exportedActions = (tree: ts.SourceFile): ExportedAction[] =>
+  tree.statements.flatMap(actionsOf);
+
 export function actionAuthorizationErrors(file: string, source: string): string[] {
   const tree = ts.createSourceFile(path.resolve(file), source, ts.ScriptTarget.Latest, true);
   if (!hasUseServer(tree))
     return inlineDirective(tree)
       ? ["inline use server: move the action to a top-level module"]
       : [];
-  const errors: string[] = [];
   const dal = authorizeIsTheDalFunction(tree);
-  const check = (name: string, fn: ts.FunctionLikeDeclaration) => {
-    const key = `${file.split(path.sep).join("/")}#${name}`;
-    if (PUBLIC_ACTIONS[key]) return;
-    const statements = fn.body && ts.isBlock(fn.body) ? fn.body.statements : [];
-    if (!dal || shadowsAuthorize(fn) || !authorizesFirst(statements))
-      errors.push(`action without authorize: ${name}`);
+  const unguarded = ({ name, fn }: ExportedAction) => {
+    if (PUBLIC_ACTIONS[`${file.split(path.sep).join("/")}#${name}`]) return false;
+    const statements = fn?.body && ts.isBlock(fn.body) ? fn.body.statements : [];
+    return !dal || !fn || shadowsAuthorize(fn) || !authorizesFirst(statements);
   };
-  for (const statement of tree.statements) {
-    if (
-      ts.isExportAssignment(statement) ||
-      (ts.isExportDeclaration(statement) && !statement.isTypeOnly)
-    ) {
-      errors.push("action without authorize: re-export or default");
-      continue;
-    }
-    const exported = ts.canHaveModifiers(statement)
-      ? ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
-      : false;
-    if (!exported) continue;
-    if (ts.isFunctionDeclaration(statement)) check(statement.name?.text ?? "default", statement);
-    else if (ts.isVariableStatement(statement))
-      for (const declaration of statement.declarationList.declarations) {
-        const init = declaration.initializer;
-        const name = ts.isIdentifier(declaration.name) ? declaration.name.text : "?";
-        if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) check(name, init);
-        else errors.push(`action without authorize: ${name}`);
-      }
-  }
-  return errors;
+  return exportedActions(tree)
+    .filter(unguarded)
+    .map(({ name }) => `action without authorize: ${name}`);
 }
