@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import type { Access } from "../../features/auth/domain/access.ts";
 import { authLocale } from "../../features/auth/domain/locale.ts";
 import { documentTheme, themeCookie, themePreference } from "../../shared/ui/theme.ts";
-import { readAuthConfiguration } from "./config.ts";
+import { authConfiguration } from "../env.ts";
 import { createAuthRuntime } from "./runtime.ts";
 
 let runtime: ReturnType<typeof createAuthRuntime> | undefined;
 export function getAuthRuntime() {
-  runtime ??= createAuthRuntime(readAuthConfiguration(process.env));
+  runtime ??= createAuthRuntime(authConfiguration());
   return runtime;
 }
 export async function getAccess(): Promise<Access | null> {
