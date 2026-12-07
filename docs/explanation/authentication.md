@@ -35,8 +35,9 @@ Provision a separate PostgreSQL database and least-privileged application role.
 Do not reuse the anonymous conversation database or expose its port publicly.
 Run `npm run auth:migrate` before starting the new application revision.
 The script uses the official `better-auth/db/migration` API for the pinned library
-and applies `migrations/001-access.sql` then `migrations/002-audit.sql` transactionally
-with an advisory lock.
+and runs the forward-only migration runner (`src/server/db/migrate.ts`, [ADR 0016](../decisions/0016-versioned-migrations.md)):
+`migrations/0001_access.sql` then `migrations/0002_audit.sql`, each in its own transaction with a
+`schema_migrations` ledger row, serialized by an advisory lock.
 Better Auth's schema migration is separate from the access-table transaction;
 backup and inspect the migration plan before production upgrades. Application
 rollback does not undo schema changes. Never execute migrations automatically on
