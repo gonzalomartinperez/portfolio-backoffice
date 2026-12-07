@@ -3,7 +3,8 @@
 // with the budgets of .github/ci-profile.json. The committed baseline is
 // quality/ratchets/ci-duration.json (mode "report": it reports, and fails only with --enforce).
 //
-// Usage: node scripts/ci-duration.ts [--runs 30] [--repo owner/name] [--write] [--enforce]
+// Usage: node scripts/ci-duration.ts [--runs 30] [--repo owner/name] [--write] [--enforce] [--out file]
+// --out writes the readings as JSON (the scorecard D4 input, `--ci-duration`).
 // Needs `gh` authenticated (GH_TOKEN in CI); only run and job timestamps are read.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -199,6 +200,12 @@ export function main(
   if (Object.keys(readings).length === 0) throw new Error("No successful pull-request runs found");
   for (const [runClass, reading] of Object.entries(readings))
     console.log(readingLine(runClass, reading));
+  const out = option(argv, "--out");
+  if (out !== undefined)
+    writeFileSync(
+      out,
+      `${JSON.stringify({ measuredAt: new Date().toISOString().slice(0, 10), repo, runs, readings }, null, 2)}\n`,
+    );
   if (argv.includes("--write")) {
     const next = {
       ...baselineFile,

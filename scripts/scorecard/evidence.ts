@@ -23,6 +23,13 @@ type Spec =
   | { axis: Axis; id: string; kind: "lines"; file: string; min: number; max: number };
 
 const specs: readonly Spec[] = [
+  {
+    axis: "D1",
+    id: "architecture-boundaries",
+    kind: "script",
+    script: "scripts/check-boundaries.ts",
+  },
+  { axis: "D5", id: "container-policy", kind: "script", script: "scripts/container-policy.ts" },
   { axis: "D5", id: "public-files-scan", kind: "script", script: "scripts/check-public-files.ts" },
   { axis: "D5", id: "threat-model", kind: "present", file: "docs/reference/threat-model.md" },
   {

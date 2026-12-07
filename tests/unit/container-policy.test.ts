@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import {
+  configFromRunCommand,
   containerLimits,
+  detachedRunCommands,
   dockerSizeBytes,
   measurementOrigin,
+  runMemoryBytes,
   verifyContainerConfiguration,
+  workflowPolicyErrors,
 } from "../../scripts/container-policy.ts";
 
 const profile = {
@@ -53,4 +58,45 @@ test("image disk usage is distinguished from content size and parsed without uni
   assert.equal(dockerSizeBytes("1.5GB"), 1_500_000_000);
   for (const value of ["", "unknown", "-1MB", "12", "infiniteGB"])
     assert.throws(() => dockerSizeBytes(value));
+});
+
+const longRun = `docker run -d --name assistant-browser --network "$NET" \\
+  --read-only --tmpfs /tmp:size=32m \\
+  --memory=512m --memory-swap=512m --cpus=0.75 --pids-limit=128 \\
+  --stop-timeout=20 --log-driver=local --log-opt max-size=10m --log-opt max-file=3 \\
+  --cap-drop ALL --security-opt no-new-privileges \\
+  portfolio-backoffice:rc`;
+
+test("workflow policy check accepts the tested profile and ignores one-shot runs", () => {
+  const workflow = `docker run --rm --memory=64m image\n${longRun}\n`;
+  assert.deepEqual(workflowPolicyErrors(workflow, "ci.yml"), []);
+  assert.equal(detachedRunCommands(workflow).length, 1);
+  assert.deepEqual(
+    workflowPolicyErrors(readFileSync(".github/workflows/ci.yml", "utf8"), "ci"),
+    [],
+  );
+});
+
+test("workflow policy check rejects each weakened flag and a missing container", () => {
+  for (const [from, to] of [
+    ["--read-only ", ""],
+    ["--memory=512m", "--memory=1g"],
+    ["--cpus=0.75", "--cpus=2"],
+    ["--pids-limit=128", "--pids-limit=0"],
+    ["--cap-drop ALL", ""],
+    ["--security-opt no-new-privileges", ""],
+    ["--log-driver=local", "--log-driver=json-file"],
+    ["--log-opt max-size=10m", "--log-opt max-size=1g"],
+    ["--stop-timeout=20", "--stop-timeout=5"],
+  ] as const) {
+    assert.equal(workflowPolicyErrors(longRun.replace(from, to), "ci.yml").length, 1, from);
+  }
+  assert.equal(workflowPolicyErrors("echo nothing", "ci.yml").length, 1);
+});
+
+test("run flag parsing converts memory units and CPU shares", () => {
+  assert.equal(runMemoryBytes("512m"), 512 * 1024 ** 2);
+  assert.equal(runMemoryBytes("1G"), 1024 ** 3);
+  assert.throws(() => runMemoryBytes("lots"));
+  assert.equal(configFromRunCommand(longRun).nanoCpus, containerLimits.nanoCpus);
 });
