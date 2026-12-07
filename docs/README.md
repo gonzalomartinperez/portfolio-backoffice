@@ -16,6 +16,8 @@
 - [Runtime baseline](reference/runtime-baseline.md)
 - [Backoffice conventions](reference/backoffice-conventions.md)
 - [Repository settings](reference/repository-settings.md)
+- [Threat model](reference/threat-model.md)
+- [Security controls (OWASP ASVS 5.0.0)](reference/security-controls.md)
 - [Design system](design-system.md)
 - [Dependency updates](dependency-updates.md)
 - [Release checklist](release-checklist.md)
@@ -38,6 +40,8 @@
 - [0006 Project backoffice](decisions/0006-project-backoffice.md)
 - [0007 Canonical server composition](decisions/0007-canonical-server-composition.md)
 - [0008 Vitest test runner](decisions/0008-vitest-test-runner.md)
+- [0009 Composition root, typed environment and guards G1 and G2](decisions/0009-composition-root-typed-environment-guards.md)
+- [0010 Contract validation with Ajv](decisions/0010-contract-validation-ajv.md)
 
 ## Evidence
 
