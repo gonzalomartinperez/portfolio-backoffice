@@ -81,38 +81,45 @@ const requiresProcessModule = (node: ts.CallExpression): boolean =>
   ts.isStringLiteralLike(node.arguments[0]) &&
   PROCESS_MODULES.includes(node.arguments[0].text);
 
-function readsProcessEnv(node: ts.Node): boolean {
+const bindsEnv = (element: ts.BindingElement): boolean =>
+  (element.propertyName ?? element.name).getText() === "env";
+
+function readsEnvProperty(node: ts.Node): boolean {
   if (ts.isPropertyAccessExpression(node))
     return isProcess(node.expression) && node.name.text === "env";
-  if (ts.isElementAccessExpression(node))
-    return (
-      isProcess(node.expression) &&
-      ts.isStringLiteralLike(node.argumentExpression) &&
-      node.argumentExpression.text === "env"
-    );
-  if (ts.isVariableDeclaration(node))
-    return (
-      !!node.initializer &&
-      isProcess(node.initializer) &&
-      ts.isObjectBindingPattern(node.name) &&
-      node.name.elements.some(
-        (element) => (element.propertyName ?? element.name).getText() === "env",
-      )
-    );
-  if (ts.isIdentifier(node) && node.text === "process" && bareProcessValue(node)) return true;
-  if (ts.isCallExpression(node) && requiresProcessModule(node)) return true;
-  if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier))
-    return (
-      PROCESS_MODULES.includes(node.moduleSpecifier.text) &&
-      !!node.importClause &&
-      (!!node.importClause.name ||
-        (!!node.importClause.namedBindings &&
-          (ts.isNamespaceImport(node.importClause.namedBindings) ||
-            node.importClause.namedBindings.elements.some(
-              (element) => (element.propertyName ?? element.name).text === "env",
-            ))))
-    );
-  return false;
+  return (
+    ts.isElementAccessExpression(node) &&
+    isProcess(node.expression) &&
+    ts.isStringLiteralLike(node.argumentExpression) &&
+    node.argumentExpression.text === "env"
+  );
+}
+
+const destructuresEnv = (node: ts.VariableDeclaration): boolean =>
+  !!node.initializer &&
+  isProcess(node.initializer) &&
+  ts.isObjectBindingPattern(node.name) &&
+  node.name.elements.some(bindsEnv);
+
+function importsProcessModule(node: ts.ImportDeclaration): boolean {
+  if (!ts.isStringLiteral(node.moduleSpecifier)) return false;
+  const clause = node.importClause;
+  if (!PROCESS_MODULES.includes(node.moduleSpecifier.text) || !clause) return false;
+  if (clause.name) return true;
+  const bindings = clause.namedBindings;
+  return (
+    !!bindings &&
+    (ts.isNamespaceImport(bindings) ||
+      bindings.elements.some((element) => (element.propertyName ?? element.name).text === "env"))
+  );
+}
+
+function readsProcessEnv(node: ts.Node): boolean {
+  if (readsEnvProperty(node)) return true;
+  if (ts.isVariableDeclaration(node)) return destructuresEnv(node);
+  if (ts.isIdentifier(node)) return node.text === "process" && bareProcessValue(node);
+  if (ts.isCallExpression(node)) return requiresProcessModule(node);
+  return ts.isImportDeclaration(node) && importsProcessModule(node);
 }
 
 export function processEnvReads(file: string, source: string): number {
