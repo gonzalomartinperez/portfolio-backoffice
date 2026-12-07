@@ -459,7 +459,7 @@ export async function main(args: string[], cwd = process.cwd()): Promise<number>
     const ratchets = readRatchets(cwd);
     const inputs = await readInputs(options, cwd);
     measureStatic(inputs, cwd);
-    const css = readFileSync(path.join(cwd, "src/app/style.css"), "utf8");
+    const css = readFileSync(path.join(cwd, "src/design/theme.css"), "utf8");
     inputs.contrast = (["dark", "light"] as const).reduce(
       (count, theme) =>
         count +

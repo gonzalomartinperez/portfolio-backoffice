@@ -222,8 +222,8 @@ test("static comparison catches category shifts and rising complexity at equal t
 function workspace() {
   const cwd = mkdtempSync(path.join(tmpdir(), "scorecard-test-"));
   mkdirSync(path.join(cwd, "quality/ratchets"), { recursive: true });
-  mkdirSync(path.join(cwd, "src/app"), { recursive: true });
-  writeFileSync(path.join(cwd, "src/app/style.css"), readFileSync("src/app/style.css"));
+  mkdirSync(path.join(cwd, "src/design"), { recursive: true });
+  writeFileSync(path.join(cwd, "src/design/theme.css"), readFileSync("src/design/theme.css"));
   return cwd;
 }
 function spawnResult(error?: NodeJS.ErrnoException, stderr = "") {

@@ -40,6 +40,8 @@
 - [0006 Project backoffice](decisions/0006-project-backoffice.md)
 - [0007 Canonical server composition](decisions/0007-canonical-server-composition.md)
 - [0008 Vitest test runner](decisions/0008-vitest-test-runner.md)
+- [0011 Tailwind 4 and owned CVA primitives](decisions/0011-tailwind-4-owned-cva-primitives.md)
+- [0012 Design tokens in DTCG, built by Style Dictionary](decisions/0012-design-tokens-dtcg-style-dictionary.md)
 
 ## Evidence
 
