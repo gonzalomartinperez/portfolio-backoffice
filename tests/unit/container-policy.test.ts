@@ -166,3 +166,19 @@ test("run flag parsing converts memory units and CPU shares", () => {
   assert.throws(() => runMemoryBytes("lots"));
   assert.equal(configFromRunCommand(longRun).nanoCpus, containerLimits.nanoCpus);
 });
+
+test("hardening bypasses: comment continuations, aliases, host network, socket and swap", () => {
+  const base = longRun.replace("docker run -d", "docker run -d");
+  assert.equal(detachedRunCommands("# note \\\ndocker run -d img").length, 1);
+  assert.equal(detachedRunCommands("docker run --detach=true img").length, 1);
+  for (const [from, to] of [
+    ["--memory=512m", "-m 8g --memory-swap 8g"],
+    ["--read-only", "-u root --read-only"],
+    ["--read-only", "--network host --read-only"],
+    ["--read-only", "--net=host --read-only"],
+    ["--read-only", "-v /var/run/docker.sock:/var/run/docker.sock --read-only"],
+    ["--memory-swap=512m", "--memory-swap=-1"],
+    ["--memory-swap=512m", ""],
+  ] as const)
+    assert.equal(workflowPolicyErrors(base.replace(from, to), "ci.yml").length, 1, to);
+});

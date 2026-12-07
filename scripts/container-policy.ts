@@ -63,23 +63,37 @@ export function dockerSizeBytes(value: string): number {
 
 const RUN_START = /\bdocker\s+(?:container\s+)?run\b/;
 
+/**
+ * Logical shell lines: comment lines are dropped first (a backslash inside a comment does not
+ * continue it), then backslash continuations are joined.
+ */
+function logicalLines(workflow: string): string[] {
+  const lines: string[] = [];
+  let pending = "";
+  for (const line of workflow.split(/\r?\n/)) {
+    if (pending === "" && line.trimStart().startsWith("#")) continue;
+    const continued = /\\\s*$/.test(line);
+    pending += `${continued ? line.replace(/\\\s*$/, "") : line} `;
+    if (continued) continue;
+    lines.push(pending.trim());
+    pending = "";
+  }
+  return pending === "" ? lines : [...lines, pending.trim()];
+}
+
 /** `docker run` commands (continuations joined, comment lines dropped), from `docker` onward. */
 export function runCommands(workflow: string): string[] {
-  const joined = workflow.replace(/\\\r?\n\s*/g, " ");
-  return joined
-    .split("\n")
-    .filter((line) => !line.trimStart().startsWith("#"))
-    .flatMap((line) => {
-      const at = line.search(RUN_START);
-      return at < 0 ? [] : [line.slice(at)];
-    });
+  return logicalLines(workflow).flatMap((line) => {
+    const at = line.search(RUN_START);
+    return at < 0 ? [] : [line.slice(at)];
+  });
 }
 
 const isDetached = (command: string) =>
   command
     .trim()
     .split(/\s+/)
-    .some((token) => token === "--detach" || /^-[a-zA-Z]*d[a-zA-Z]*$/.test(token));
+    .some((token) => /^--detach(?:=true)?$/.test(token) || /^-[a-zA-Z]*d[a-zA-Z]*$/.test(token));
 
 /** Commands that start a detached container (`-d`, `-itd`, `--detach`). */
 export const detachedRunCommands = (workflow: string): string[] =>
@@ -98,6 +112,7 @@ export function runMemoryBytes(value: string): number {
 /** Scalar flags: Docker keeps the last one, so a second occurrence could undo the first. */
 const SCALAR_FLAGS = [
   "--memory",
+  "--memory-swap",
   "--cpus",
   "--pids-limit",
   "--log-driver",
@@ -106,23 +121,51 @@ const SCALAR_FLAGS = [
 ] as const;
 /** Flags that weaken isolation whatever their value. */
 const FORBIDDEN_FLAGS = ["--privileged", "--cap-add", "--pid", "--ipc", "--userns", "--device"];
+const SHORT_FLAGS: Record<string, string> = { "-u": "--user", "-m": "--memory" };
 
-/** Builds the inspected-config shape of verifyContainerConfiguration from `docker run` flags. */
-export function configFromRunCommand(command: string): Record<string, unknown> {
-  const tokens = command.trim().split(/\s+/);
-  const values = (flag: string) =>
+type FlagValues = (flag: string) => string[];
+
+function flagValues(tokens: string[]): FlagValues {
+  return (flag) =>
     tokens.flatMap((token, index) => {
       if (token === flag) return [tokens[index + 1] ?? ""];
       return token.startsWith(`${flag}=`) ? [token.slice(flag.length + 1)] : [];
     });
+}
+
+/** Throws for repeated scalar flags and isolation-weakening flags. */
+function rejectFlags(tokens: string[], values: FlagValues) {
   for (const flag of SCALAR_FLAGS)
     if (values(flag).length > 1) throw new Error(`${flag} is given more than once`);
   for (const flag of FORBIDDEN_FLAGS)
     if (tokens.some((token) => token === flag || token.startsWith(`${flag}=`)))
       throw new Error(`${flag} weakens the container isolation`);
-  const user = values("--user")[0];
-  if (user !== undefined && /^(?:root|0)(?::|$)/.test(user.replaceAll('"', "")))
+}
+
+/** Throws for a root user, the host network, the Docker socket and unbounded swap. */
+function rejectValues(values: FlagValues) {
+  const user = values("--user")[0]?.replaceAll('"', "");
+  if (user !== undefined && /^(?:root|0)(?::|$)/.test(user))
     throw new Error("--user must not be root");
+  if ([...values("--network"), ...values("--net")].includes("host"))
+    throw new Error("--network host weakens the container isolation");
+  const mounts = [...values("-v"), ...values("--volume"), ...values("--mount")];
+  if (mounts.some((mount) => mount.includes("docker.sock")))
+    throw new Error("the Docker socket must not be mounted");
+  const memory = values("--memory")[0];
+  if (memory !== undefined && values("--memory-swap")[0] !== memory)
+    throw new Error("--memory-swap must equal --memory (no swap)");
+}
+
+/** Builds the inspected-config shape of verifyContainerConfiguration from `docker run` flags. */
+export function configFromRunCommand(command: string): Record<string, unknown> {
+  const tokens = command
+    .trim()
+    .split(/\s+/)
+    .map((token) => SHORT_FLAGS[token] ?? token);
+  const values = flagValues(tokens);
+  rejectFlags(tokens, values);
+  rejectValues(values);
   const memory = values("--memory")[0];
   const cpus = values("--cpus")[0];
   const logOptions = Object.fromEntries(

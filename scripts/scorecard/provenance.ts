@@ -129,23 +129,34 @@ export function produce(
   directory: string,
 ): Record<string, string> {
   const provenance: Record<string, string> = {};
-  for (const source of sources) {
-    try {
-      const run = runOn(gh, repo, source.workflow, commit);
-      if (!run) {
-        console.log(`${source.key}: no successful ${source.workflow} run on ${commit}; left a gap`);
-        continue;
-      }
-      Object.assign(provenance, collect(gh, repo, run, source, directory));
-      console.log(`${source.key}: run ${run.id} on ${run.headSha}`);
-    } catch {
-      // Remove anything half written so no file exists without its provenance entry.
-      for (const name of source.key === "mutation" ? ["mutation"] : ["bundle", "lighthouse"])
-        rmSync(path.join(directory, `${name}.json`), { force: true });
-      console.log(`${source.key}: artifact unavailable or unreadable; left a gap`);
-    }
-  }
+  for (const source of sources)
+    Object.assign(provenance, produceOne(gh, repo, commit, directory, source));
   return provenance;
+}
+
+function produceOne(
+  gh: Gh,
+  repo: string,
+  commit: string,
+  directory: string,
+  source: Source,
+): Record<string, string> {
+  try {
+    const run = runOn(gh, repo, source.workflow, commit);
+    if (!run) {
+      console.log(`${source.key}: no successful ${source.workflow} run on ${commit}; left a gap`);
+      return {};
+    }
+    const entries = collect(gh, repo, run, source, directory);
+    console.log(`${source.key}: run ${run.id} on ${run.headSha}`);
+    return entries;
+  } catch {
+    // Remove anything half written so no file exists without its provenance entry.
+    for (const name of source.key === "mutation" ? ["mutation"] : ["bundle", "lighthouse"])
+      rmSync(path.join(directory, `${name}.json`), { force: true });
+    console.log(`${source.key}: artifact unavailable or unreadable; left a gap`);
+    return {};
+  }
 }
 
 export function main(args: string[], gh: Gh = ghCli): number {

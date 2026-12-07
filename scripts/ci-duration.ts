@@ -194,7 +194,6 @@ export function main(
   baselinePath = "quality/ratchets/ci-duration.json",
 ): number {
   const { repo, runs } = parseArgs(argv);
-  const baselineFile = record(JSON.parse(readFileSync(baselinePath, "utf8")));
   const budgets = budgetsFrom(JSON.parse(readFileSync(".github/ci-profile.json", "utf8")));
   const readings = summarize(collect(repo, runs, fetch), budgets);
   if (Object.keys(readings).length === 0) throw new Error("No successful pull-request runs found");
@@ -206,6 +205,8 @@ export function main(
       out,
       `${JSON.stringify({ measuredAt: new Date().toISOString().slice(0, 10), repo, runs, readings }, null, 2)}\n`,
     );
+  // Read after --out so a missing baseline never loses a finished measurement.
+  const baselineFile = record(JSON.parse(readFileSync(baselinePath, "utf8")));
   if (argv.includes("--write")) {
     const next = {
       ...baselineFile,

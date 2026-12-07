@@ -361,8 +361,8 @@ D1 runs `scripts/check-boundaries.ts` (every violation of the tree, exit 1) and 
 `scripts/container-policy.ts`, which checks each detached `docker run` (`-d`, `-itd`, `--detach`) of
 every workflow against the tested hardening and resource profile (read-only, 512 MiB, 0.75 CPU,
 128 PIDs, no capabilities, only `no-new-privileges`, local log driver with limits, 20 s stop
-timeout), rejects repeated scalar flags, `--privileged`, `--cap-add` and a root user, and fails when
-it finds no detached container at all.
+timeout, swap equal to memory), rejects repeated scalar flags, `--privileged`, `--cap-add`, a root
+user, the host network and a Docker socket mount, and fails when it finds no detached container at all.
 
 D4 reads `--ci-duration <file>`, the output of `node scripts/ci-duration.ts --out <file>`: p50 and
 p95 per run class against the baseline of `quality/ratchets/ci-duration.json` plus its slack. While
