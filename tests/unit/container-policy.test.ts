@@ -6,6 +6,7 @@ import {
   containerLimits,
   detachedRunCommands,
   dockerSizeBytes,
+  main,
   measurementOrigin,
   runMemoryBytes,
   verifyContainerConfiguration,
@@ -75,9 +76,10 @@ test("workflow policy check accepts the tested profile and ignores one-shot runs
     workflowPolicyErrors(readFileSync(".github/workflows/ci.yml", "utf8"), "ci"),
     [],
   );
+  assert.equal(detachedRunCommands(readFileSync(".github/workflows/ci.yml", "utf8")).length, 3);
 });
 
-test("workflow policy check rejects each weakened flag and a missing container", () => {
+test("workflow policy check rejects each weakened flag", () => {
   for (const [from, to] of [
     ["--read-only ", ""],
     ["--memory=512m", "--memory=1g"],
@@ -91,8 +93,72 @@ test("workflow policy check rejects each weakened flag and a missing container",
   ] as const) {
     assert.equal(workflowPolicyErrors(longRun.replace(from, to), "ci.yml").length, 1, from);
   }
-  assert.equal(workflowPolicyErrors("echo nothing", "ci.yml").length, 1);
 });
+
+test("detection survives other spellings of a detached run, and comments are not commands", () => {
+  const base = longRun.replace("docker run -d", "docker run");
+  for (const head of [
+    "docker run --detach",
+    "docker  run  -d",
+    "docker container run -d",
+    "docker run -itd",
+    "sudo docker run -dt",
+  ]) {
+    const weak = base.replace("docker run", head).replace("--read-only ", "");
+    assert.equal(detachedRunCommands(weak).length, 1, head);
+    assert.equal(workflowPolicyErrors(weak, "ci.yml").length, 1, head);
+  }
+  assert.equal(detachedRunCommands(`# ${longRun.replaceAll("\\\n", "")}`).length, 0);
+  assert.equal(detachedRunCommands("run: docker run --rm image\n").length, 0);
+  assert.equal(detachedRunCommands("echo hi; docker run -d --name x image").length, 1);
+});
+
+test("a repeated scalar flag, a forbidden flag or a weaker option fails even beside a valid one", () => {
+  for (const extra of [
+    "--memory=8g",
+    "--cpus=4",
+    "--pids-limit=-1",
+    "--privileged",
+    "--cap-add SYS_ADMIN",
+    "--cap-add=NET_ADMIN",
+    "--security-opt seccomp=unconfined",
+    "--user root",
+    "--user=0:0",
+    "--pid=host",
+    "--device /dev/kmsg",
+  ]) {
+    const errors = workflowPolicyErrors(
+      longRun.replace("--read-only", `${extra} --read-only`),
+      "ci.yml",
+    );
+    assert.equal(errors.length, 1, extra);
+  }
+  assert.deepEqual(
+    workflowPolicyErrors(
+      longRun.replace("--read-only", "--user 65532:65532 --read-only"),
+      "ci.yml",
+    ),
+    [],
+  );
+});
+
+test("the CLI covers every workflow and fails when it recognises no detached container", () => {
+  assert.equal(quietMain([]), 0);
+  assert.equal(quietMain([".github/workflows/nightly.yml"]), 1);
+});
+
+const quietMain = (args: string[]) => {
+  const log = console.log;
+  const error = console.error;
+  console.log = () => undefined;
+  console.error = () => undefined;
+  try {
+    return main(args);
+  } finally {
+    console.log = log;
+    console.error = error;
+  }
+};
 
 test("run flag parsing converts memory units and CPU shares", () => {
   assert.equal(runMemoryBytes("512m"), 512 * 1024 ** 2);

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { errorMessage, field, list, record } from "./json.ts";
@@ -61,11 +61,29 @@ export function dockerSizeBytes(value: string): number {
   return Math.round(Number(match[1]) * factor);
 }
 
-/** Shell commands (backslash continuations joined) that start a detached container. */
-export function detachedRunCommands(workflow: string): string[] {
+const RUN_START = /\bdocker\s+(?:container\s+)?run\b/;
+
+/** `docker run` commands (continuations joined, comment lines dropped), from `docker` onward. */
+export function runCommands(workflow: string): string[] {
   const joined = workflow.replace(/\\\r?\n\s*/g, " ");
-  return joined.split("\n").filter((line) => /\bdocker run\b.*\s-d\s/.test(line));
+  return joined
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .flatMap((line) => {
+      const at = line.search(RUN_START);
+      return at < 0 ? [] : [line.slice(at)];
+    });
 }
+
+const isDetached = (command: string) =>
+  command
+    .trim()
+    .split(/\s+/)
+    .some((token) => token === "--detach" || /^-[a-zA-Z]*d[a-zA-Z]*$/.test(token));
+
+/** Commands that start a detached container (`-d`, `-itd`, `--detach`). */
+export const detachedRunCommands = (workflow: string): string[] =>
+  runCommands(workflow).filter(isDetached);
 
 /** Memory size as written to `docker run` (`512m`, `1g`, plain bytes) in bytes. */
 export function runMemoryBytes(value: string): number {
@@ -77,6 +95,18 @@ export function runMemoryBytes(value: string): number {
   return Number(match[1]) * (factor ?? 1);
 }
 
+/** Scalar flags: Docker keeps the last one, so a second occurrence could undo the first. */
+const SCALAR_FLAGS = [
+  "--memory",
+  "--cpus",
+  "--pids-limit",
+  "--log-driver",
+  "--stop-timeout",
+  "--user",
+] as const;
+/** Flags that weaken isolation whatever their value. */
+const FORBIDDEN_FLAGS = ["--privileged", "--cap-add", "--pid", "--ipc", "--userns", "--device"];
+
 /** Builds the inspected-config shape of verifyContainerConfiguration from `docker run` flags. */
 export function configFromRunCommand(command: string): Record<string, unknown> {
   const tokens = command.trim().split(/\s+/);
@@ -85,6 +115,14 @@ export function configFromRunCommand(command: string): Record<string, unknown> {
       if (token === flag) return [tokens[index + 1] ?? ""];
       return token.startsWith(`${flag}=`) ? [token.slice(flag.length + 1)] : [];
     });
+  for (const flag of SCALAR_FLAGS)
+    if (values(flag).length > 1) throw new Error(`${flag} is given more than once`);
+  for (const flag of FORBIDDEN_FLAGS)
+    if (tokens.some((token) => token === flag || token.startsWith(`${flag}=`)))
+      throw new Error(`${flag} weakens the container isolation`);
+  const user = values("--user")[0];
+  if (user !== undefined && /^(?:root|0)(?::|$)/.test(user.replaceAll('"', "")))
+    throw new Error("--user must not be root");
   const memory = values("--memory")[0];
   const cpus = values("--cpus")[0];
   const logOptions = Object.fromEntries(
@@ -106,15 +144,21 @@ export function configFromRunCommand(command: string): Record<string, unknown> {
   };
 }
 
+/** The tested profile only allows `no-new-privileges` as a security option. */
+function onlyNoNewPrivileges(config: Record<string, unknown>) {
+  const options = list(config.securityOpt);
+  if (options.some((option) => option !== "no-new-privileges"))
+    throw new Error("only --security-opt no-new-privileges is part of the tested profile");
+}
+
 /** One message per detached `docker run` in the workflow that departs from the tested profile. */
 export function workflowPolicyErrors(workflow: string, label: string): string[] {
-  const commands = detachedRunCommands(workflow);
-  if (commands.length === 0) return [`${label}: no detached docker run found to check`];
-  return commands.flatMap((command, index) => {
+  return detachedRunCommands(workflow).flatMap((command, index) => {
     const name = `${label} container ${index + 1}`;
     try {
       const config = configFromRunCommand(command);
       verifyContainerConfiguration(config);
+      onlyNoNewPrivileges(config);
       if (config.stopSeconds !== containerLimits.stopSeconds)
         return [`${name}: --stop-timeout must be ${containerLimits.stopSeconds}`];
       return [];
@@ -124,14 +168,32 @@ export function workflowPolicyErrors(workflow: string, label: string): string[] 
   });
 }
 
+/** Default scope: every workflow, because a new detached container may appear in any of them. */
+function defaultFiles(): string[] {
+  const directory = ".github/workflows";
+  return readdirSync(directory)
+    .filter((name) => /\.ya?ml$/.test(name))
+    .sort()
+    .map((name) => `${directory}/${name}`);
+}
+
 export function main(args: string[]): number {
-  const files = args.length > 0 ? args : [".github/workflows/ci.yml"];
-  const errors = files.flatMap((file) =>
-    workflowPolicyErrors(readFileSync(path.resolve(file), "utf8"), file),
+  const files = args.length > 0 ? args : defaultFiles();
+  const sources = files.map((file) => ({
+    file,
+    workflow: readFileSync(path.resolve(file), "utf8"),
+  }));
+  const errors = sources.flatMap(({ file, workflow }) => workflowPolicyErrors(workflow, file));
+  const checked = sources.reduce(
+    (sum, { workflow }) => sum + detachedRunCommands(workflow).length,
+    0,
   );
+  // A parser that stops recognising the commands must not turn into a pass.
+  if (checked === 0)
+    errors.push("No detached docker run found to check (parser or workflow changed?)");
   for (const error of errors) console.error(error);
   if (errors.length === 0)
-    console.log(`Container policy: ${files.length} workflow file(s) match the tested profile.`);
+    console.log(`Container policy: ${checked} detached container(s) match the tested profile.`);
   return errors.length > 0 ? 1 : 0;
 }
 

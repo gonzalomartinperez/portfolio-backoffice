@@ -349,7 +349,8 @@ function ciDurationReadings(c: Collector, inputs: Inputs, ratchets: Ratchets) {
       const base = optionalNumber(field(file, "baseline", runClass, key));
       const limit = base === null ? null : base + slack;
       const id = `ci-duration.${runClass}.${key}`;
-      if (enforce || limit === null || value <= limit)
+      if (limit === null) gap("D4", id, `${value} min has no baseline in ci-duration.json`);
+      else if (enforce || value <= limit)
         add("D4", id, value, limit, "lower", inputs.ciDuration.source);
       else
         gap("D4", id, `${value} min exceeds baseline ${base} + ${slack} (ratchet in report mode)`);

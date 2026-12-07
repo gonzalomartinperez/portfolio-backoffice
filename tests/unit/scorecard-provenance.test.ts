@@ -21,15 +21,19 @@ const summary = {
 };
 
 /** A fake `gh`: runs per workflow file, and the artifact file each download writes. */
-function fakeGh(runs: Record<string, { id: number; head_sha: string } | undefined>): Gh {
+type FakeRun = { id: number; head_sha: string; event?: string; conclusion?: string };
+function fakeGh(runs: Record<string, FakeRun | undefined>, failDownload = false): Gh {
   return (args) => {
     if (args[0] === "api") {
       const workflow = /workflows\/([\w.]+)\/runs/.exec(args[1] ?? "")?.[1] ?? "";
       assert.match(args[1] ?? "", new RegExp(`head_sha=${commit}&status=success`));
       const run = runs[workflow];
-      return JSON.stringify({ workflow_runs: run ? [run] : [] });
+      return JSON.stringify({
+        workflow_runs: run ? [{ event: "push", conclusion: "success", ...run }] : [],
+      });
     }
     assert.equal(args[1], "download");
+    if (failDownload) throw new Error("no artifacts found");
     const target = args[args.indexOf("--dir") + 1] ?? "";
     const name = args[args.indexOf("--name") + 1];
     const source = sources.find((item) => item.artifact === name);
@@ -75,19 +79,55 @@ test("every artifact found is tied to the head_sha of its run; missing ones leav
   }
 });
 
-test("a run whose recorded head_sha differs is recorded as is, so the scorecard blocks it", () => {
+test("a run on another commit, from a pull request or not successful is never used", () => {
   const dir = scratch();
   try {
     const other = "b".repeat(40);
-    const provenance = produce(
-      fakeGh({ "mutation.yml": { id: 3, head_sha: other } }),
-      repo,
-      commit,
-      dir,
-    );
-    assert.deepEqual(provenance, { mutation: other });
-    assert.deepEqual(staleArtifacts(["mutation"], commit, provenance), ["mutation"]);
+    for (const run of [
+      { id: 3, head_sha: other },
+      { id: 4, head_sha: commit, event: "pull_request" },
+      { id: 5, head_sha: commit, conclusion: "failure" },
+    ])
+      assert.deepEqual(produce(fakeGh({ "mutation.yml": run }), repo, commit, dir), {}, run.event);
+    assert.ok(!existsSync(path.join(dir, "mutation.json")));
+    assert.deepEqual(staleArtifacts(["mutation"], commit, { mutation: other }), ["mutation"]);
     assert.deepEqual(staleArtifacts(["mutation"], commit, { mutation: commit }), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("scheduled and manual runs on the commit count", () => {
+  for (const event of ["schedule", "workflow_dispatch", "merge_group"])
+    assert.deepEqual(
+      runOn(
+        fakeGh({ "mutation.yml": { id: 1, head_sha: commit, event } }),
+        repo,
+        "mutation.yml",
+        commit,
+      ),
+      { id: 1, headSha: commit },
+      event,
+    );
+});
+
+test("a missing or unreadable artifact is a gap, not an error, and leaves no files", () => {
+  const dir = scratch();
+  try {
+    const runs = {
+      "ci.yml": { id: 7, head_sha: commit },
+      "mutation.yml": { id: 8, head_sha: commit },
+    };
+    assert.deepEqual(produce(fakeGh(runs, true), repo, commit, dir), {});
+    assert.ok(!existsSync(path.join(dir, "bundle.json")));
+    const broken: Gh = (args) => {
+      if (args[0] === "api") return fakeGh(runs)(args);
+      writeFileSync(path.join(args[args.indexOf("--dir") + 1] ?? "", "summary.json"), "{not json");
+      return "";
+    };
+    assert.deepEqual(produce(broken, repo, commit, dir), {});
+    assert.ok(!existsSync(path.join(dir, "lighthouse.json")));
+    assert.equal(main(["--repo", repo, "--commit", commit, "--dir", dir], broken), 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

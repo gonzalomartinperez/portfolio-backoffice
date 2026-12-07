@@ -358,9 +358,11 @@ lines). A probe is a reading with threshold 0 (lower is better), or a named gap 
 measured; a timeout or signal is a gap and a spawn failure follows the same `EPERM`/`ENOENT` rule as the
 static tools. Without any probe result (fallback) D1, D5, D7 and D8 each carry a `probes` gap.
 D1 runs `scripts/check-boundaries.ts` (every violation of the tree, exit 1) and D5 also runs
-`scripts/container-policy.ts`, which checks each detached `docker run` of `ci.yml` against the
-tested hardening and resource profile (read-only, 512 MiB, 0.75 CPU, 128 PIDs, no capabilities,
-no-new-privileges, local log driver with limits, 20 s stop timeout).
+`scripts/container-policy.ts`, which checks each detached `docker run` (`-d`, `-itd`, `--detach`) of
+every workflow against the tested hardening and resource profile (read-only, 512 MiB, 0.75 CPU,
+128 PIDs, no capabilities, only `no-new-privileges`, local log driver with limits, 20 s stop
+timeout), rejects repeated scalar flags, `--privileged`, `--cap-add` and a root user, and fails when
+it finds no detached container at all.
 
 D4 reads `--ci-duration <file>`, the output of `node scripts/ci-duration.ts --out <file>`: p50 and
 p95 per run class against the baseline of `quality/ratchets/ci-duration.json` plus its slack. While
@@ -369,9 +371,11 @@ profile budget is always a gap. Without the file D4 carries a `ci-duration` gap.
 
 The nightly `scorecard` job produces the provenance file with `scripts/scorecard/provenance.ts`:
 for the mutation report (`mutation.yml`) and the budget summary (`ci.yml`) it asks the REST API for
-the latest successful run on the evaluated commit, downloads that run's artifact, splits the budget
+the latest successful run on the evaluated commit (push, schedule, manual or merge-queue event;
+a pull-request run never counts), downloads that run's artifact, splits the budget
 summary into the bundle and Lighthouse artifacts and records the `head_sha` the API reports for the
-run. A commit without such a run leaves no file and no entry (a named gap); the axe results have no
+run. A commit without such a run, or with an expired or malformed artifact, leaves no file and no
+entry (a named gap, the job continues); the axe results have no
 producer artifact yet and stay a gap. The job also runs `ci-duration.ts --out` and passes the
 result as `--ci-duration`. It needs `actions: read`.
 
