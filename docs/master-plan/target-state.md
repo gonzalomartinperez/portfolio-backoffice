@@ -162,6 +162,8 @@ Allowlisted client islands (G6): `UserMenu`, `CommandPalette`, `RangePicker`, `F
 
 `migrations/0001_access.sql`, `0002_runtime_grants_append_only_audit.sql` (runtime role gets `INSERT, SELECT` on the audit table, no `UPDATE/DELETE`; new columns `request_id`, `actor_hash`), `0003_invitation_limits.sql` (partial unique index for one pending invitation per email), `0004_sessions_view.sql` if needed. Runner `scripts/migrate.ts` records `schema_migrations`, uses an advisory lock, forward-only, N-1 compatible (expand/contract), executed as an explicit pre-deploy job gated by a fresh backup marker, never at container start. Tests: apply from empty and from N-1; idempotency; runtime role cannot `UPDATE/DELETE` audit.
 
+**As built (PBO-M4-5, [ADR 0016](../decisions/0016-versioned-migrations.md))**: the runner is `src/server/db/migrate.ts`, called by the unchanged deploy command `node scripts/auth-migrate.ts` (the image copies only that script, so a separate `scripts/migrate.ts` would have changed the vps-ops contract); `runtime-grants.sql` stays outside the ledger and is re-applied with `--project-grants`; `0003_invitation_limits.sql` and the fresh-backup-marker gate are not built yet.
+
 ## 9. ADRs to write (`docs/decisions/`, MADR 4 with Confirmation section)
 
 Existing 0002-0007 move from `docs/adrs/` (numbers padded to four digits). v1 planned 008-017 but wrote none; v2 renumbers.
