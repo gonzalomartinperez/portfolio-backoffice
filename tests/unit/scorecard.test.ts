@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test, vi } from "vitest";
-import { evaluate, main, parseArgs } from "../../scripts/scorecard/run.ts";
+import { measureEvidence, staleArtifacts } from "../../scripts/scorecard/evidence.ts";
+import { evaluate as evaluateRaw, main, parseArgs } from "../../scripts/scorecard/run.ts";
 
 vi.mock("node:child_process", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:child_process")>()),
@@ -12,6 +13,13 @@ vi.mock("node:child_process", async (importOriginal) => ({
 }));
 
 const date = "2026-11-14";
+const commit = "c0ffee0";
+const sameCommit = { mutation: commit, bundle: commit, lighthouse: commit, a11y: commit };
+// Fixtures describe artifacts of the evaluated commit unless a test says otherwise.
+const evaluate = (
+  inputs: Parameters<typeof evaluateRaw>[0],
+  ...rest: [Parameters<typeof evaluateRaw>[1], string]
+) => evaluateRaw({ commit, provenance: sameCommit, ...inputs }, ...rest);
 const artifact = (data: unknown) => ({ data, source: "fixture.json" });
 const coverage = (pct: number) =>
   artifact({
@@ -287,4 +295,94 @@ test("main never falls back in CI or based on stderr text", async () => {
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+test("an artifact from another commit is dropped and blocks the verdict", () => {
+  const mutation = artifact({ files: { "a.ts": { mutants: [{ status: "Killed" }] } } });
+  const result = evaluateRaw({ commit, mutation, provenance: { mutation: "deadbee" } }, {}, date);
+  assert.equal(result.exitCode, 1);
+  assert.equal(reading(result, "mutation.evidence-commit").status, "regression");
+  assert.ok(!result.scorecard.axes.D3?.readings.some((item) => item.id === "mutation"));
+  assert.ok(result.scorecard.axes.D3?.gaps.some((gap) => gap.id === "mutation"));
+});
+test("budget and axe artifacts without provenance fail closed; same-job ones need none", () => {
+  const present = ["coverage", "mutation", "bundle", "lighthouse", "a11y", "flaky"];
+  assert.deepEqual(staleArtifacts(present, commit, undefined), [
+    "mutation",
+    "bundle",
+    "lighthouse",
+    "a11y",
+  ]);
+  assert.deepEqual(staleArtifacts(present, commit, sameCommit), []);
+  assert.deepEqual(staleArtifacts(["coverage"], commit, { coverage: "other" }), ["coverage"]);
+  assert.deepEqual(staleArtifacts(["bundle"], undefined, { bundle: commit }), ["bundle"]);
+});
+test("probes become readings, and unknown probes become named gaps", () => {
+  const result = evaluate(
+    {
+      probes: [
+        { axis: "D1", id: "architecture-guard", failures: 0, source: "guard" },
+        { axis: "D5", id: "container-policy", failures: 1, source: "policy" },
+        {
+          axis: "D7",
+          id: "slo-document",
+          failures: null,
+          reason: "docs/reference/slo.md is missing",
+          source: "slo",
+        },
+      ],
+    },
+    {},
+    date,
+  );
+  assert.equal(reading(result, "architecture-guard").status, "pass");
+  assert.equal(reading(result, "container-policy").status, "regression");
+  assert.equal(result.exitCode, 1);
+  assert.ok(result.scorecard.axes.D7?.gaps.some((gap) => gap.reason.includes("slo.md")));
+});
+test("measureEvidence reports files, README length and guard scripts honestly", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "evidence-"));
+  try {
+    mkdirSync(path.join(root, "docs"));
+    writeFileSync(path.join(root, "docs/present.md"), "x\n");
+    writeFileSync(path.join(root, "README.md"), "line\n".repeat(50));
+    const spawn = vi.mocked(childProcess.spawnSync);
+    spawn.mockReset();
+    spawn.mockReturnValueOnce({ status: 0, signal: null } as never);
+    spawn.mockReturnValueOnce({ status: 3, signal: null } as never);
+    spawn.mockReturnValueOnce({ status: null, signal: "SIGKILL" } as never);
+    const probes = measureEvidence(root, [
+      { axis: "D5", id: "present", kind: "present", file: "docs/present.md" },
+      { axis: "D7", id: "absent", kind: "present", file: "docs/absent.md" },
+      { axis: "D8", id: "readme", kind: "lines", file: "README.md", min: 80, max: 180 },
+      { axis: "D8", id: "no-readme", kind: "lines", file: "NOPE.md", min: 1, max: 2 },
+      { axis: "D1", id: "ok", kind: "script", script: "ok.ts" },
+      { axis: "D1", id: "bad", kind: "script", script: "bad.ts" },
+      { axis: "D1", id: "killed", kind: "script", script: "killed.ts" },
+    ]);
+    assert.deepEqual(
+      probes.map((probe) => [probe.id, probe.failures]),
+      [
+        ["present", 0],
+        ["absent", null],
+        ["readme", 1],
+        ["no-readme", null],
+        ["ok", 0],
+        ["bad", 1],
+        ["killed", null],
+      ],
+    );
+    assert.match(probes[1]?.reason ?? "", /missing/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("when the probes did not run, the probe axes carry a named gap", () => {
+  const result = evaluate({}, {}, date);
+  for (const axis of ["D5", "D7", "D8"] as const)
+    assert.ok(
+      result.scorecard.axes[axis]?.gaps.some((gap) => gap.id === "probes"),
+      axis,
+    );
 });

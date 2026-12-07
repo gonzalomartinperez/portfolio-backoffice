@@ -9,37 +9,30 @@ import {
   reportViewports,
 } from "../domain/report.ts";
 
-export function reportSelection(
-  params: Record<string, string | string[] | undefined>,
-): ReportSelection | null {
-  const period =
-    params.period === undefined
-      ? defaultReportSelection.period
-      : reportPeriods.find((value) => value === params.period);
-  const section =
-    params.section === undefined
-      ? defaultReportSelection.section
-      : sections.find((value) => value === params.section);
-  const viewport =
-    params.viewport === undefined
-      ? defaultReportSelection.viewport
-      : reportViewports.find((value) => value === params.viewport);
-  const eventLocale =
-    params.eventLocale === undefined
-      ? defaultReportSelection.eventLocale
-      : eventLocales.find((value) => value === params.eventLocale);
-  const offset =
-    params.offset === undefined || params.offset === "0"
-      ? 0
-      : params.offset === "1"
-        ? 1
-        : params.offset === "2"
-          ? 2
-          : null;
+type Params = Record<string, string | string[] | undefined>;
+
+/** An absent parameter takes the default; a present one must be a known value. */
+function choose<T extends string>(
+  raw: string | string[] | undefined,
+  fallback: T,
+  values: readonly T[],
+): T | undefined {
+  return raw === undefined ? fallback : values.find((value) => value === raw);
+}
+
+function chooseOffset(raw: string | string[] | undefined): 0 | 1 | 2 | null {
+  if (raw === undefined || raw === "0") return 0;
+  if (raw === "1") return 1;
+  return raw === "2" ? 2 : null;
+}
+
+export function reportSelection(params: Params): ReportSelection | null {
+  const period = choose(params.period, defaultReportSelection.period, reportPeriods);
+  const section = choose(params.section, defaultReportSelection.section, sections);
+  const viewport = choose(params.viewport, defaultReportSelection.viewport, reportViewports);
+  const eventLocale = choose(params.eventLocale, defaultReportSelection.eventLocale, eventLocales);
+  const offset = chooseOffset(params.offset);
   if (!period || !section || !viewport || !eventLocale || offset === null) return null;
-  const region =
-    params.region === undefined
-      ? firstRegion(section)
-      : regionsFor(section).find((value) => value === params.region);
+  const region = choose(params.region, firstRegion(section), regionsFor(section));
   return region ? { period, section, viewport, eventLocale, offset, region } : null;
 }
