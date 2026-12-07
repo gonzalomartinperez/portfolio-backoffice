@@ -1,0 +1,70 @@
+{
+  "$comment": "Guard G10 allowlist (PBO-M4-6, ADR 0011): arbitrary Tailwind lengths in src/ that are parity scaffolding until the M5 redesign moves them onto the scale or a token. Each entry names a file, the exact bracket content and a reason. scripts/check-arbitrary-values.ts fails on any arbitrary length not listed and on an entry that no longer matches, so the list may only shrink. Colour literals in brackets are never allowlisted.",
+  "allowed": [
+    {
+      "file": "src/shared/ui/button-styles.ts",
+      "value": "44px",
+      "reason": "44 px minimum target size (WCAG 2.2 2.5.8 with margin), not on Tailwind's scale; M5 adds a token."
+    },
+    {
+      "file": "src/shared/ui/dialog.tsx",
+      "value": "min(32rem,calc(100vw-2rem))",
+      "reason": "Parity scaffold copied from the CSS Module it replaced (ADR 0011); M5 moves it onto the scale. Dialog width."
+    },
+    {
+      "file": "src/shared/ui/field.tsx",
+      "value": "44px",
+      "reason": "44 px minimum target size (WCAG 2.2 2.5.8 with margin), not on Tailwind's scale; M5 adds a token."
+    },
+    {
+      "file": "src/shared/ui/field.tsx",
+      "value": "0.85rem",
+      "reason": "Parity scaffold copied from the CSS Module it replaced (ADR 0011); M5 moves it onto the scale. Field padding."
+    },
+    {
+      "file": "src/shared/ui/field.tsx",
+      "value": "0.65rem",
+      "reason": "Parity scaffold copied from the CSS Module it replaced (ADR 0011); M5 moves it onto the scale. Field padding."
+    },
+    {
+      "file": "src/shared/ui/field.tsx",
+      "value": "3px",
+      "reason": "Focus outline offset of the existing global rule; M5 moves it to a focus token."
+    },
+    {
+      "file": "src/shared/ui/layout.ts",
+      "value": "clamp(1rem,5vh,4rem)",
+      "reason": "Parity scaffold copied from the CSS Module it replaced (ADR 0011); M5 moves it onto the scale. Page vertical margin."
+    },
+    {
+      "file": "src/shared/ui/layout.ts",
+      "value": "min(100%_-_2rem,68rem)",
+      "reason": "Parity scaffold copied from the CSS Module it replaced (ADR 0011); M5 moves it onto the scale. Page width."
+    },
+    {
+      "file": "src/shared/ui/layout.ts",
+      "value": "min(100%_-_2rem,38rem)",
+      "reason": "Parity scaffold copied from the CSS Module it replaced (ADR 0011); M5 moves it onto the scale. Narrow page width."
+    },
+    {
+      "file": "src/shared/ui/layout.ts",
+      "value": "clamp(1.25rem,4vw,2rem)",
+      "reason": "Parity scaffold copied from the CSS Module it replaced (ADR 0011); M5 moves it onto the scale. Card padding."
+    },
+    {
+      "file": "src/shared/ui/layout.ts",
+      "value": "0.85rem",
+      "reason": "Parity scaffold copied from the CSS Module it replaced (ADR 0011); M5 moves it onto the scale. Row padding."
+    },
+    {
+      "file": "src/shared/ui/layout.ts",
+      "value": "0.2em",
+      "reason": "Link underline offset of the existing global rule; M5 moves it to a token."
+    },
+    {
+      "file": "src/shared/ui/layout.ts",
+      "value": "3px",
+      "reason": "Focus outline offset of the existing global rule; M5 moves it to a focus token."
+    }
+  ]
+}

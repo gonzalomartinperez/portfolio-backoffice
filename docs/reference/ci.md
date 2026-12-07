@@ -218,6 +218,10 @@ that may only improve. Baselines are committed; a count that rises, or a new loc
   pairs in `src/app/style.css` for both themes. Baseline ratios are in
   `quality/ratchets/tokens.json`; a pair already below the WCAG minimum is recorded with
   `"belowWcag": true` until the M5 redesign.
+- **Arbitrary values** (guard G10, `scripts/check-arbitrary-values.ts`): a Tailwind class with a
+  colour literal in brackets fails; an arbitrary length passes only if
+  `quality/ratchets/arbitrary-values.json` lists its file, exact value and reason, and an entry that
+  no longer matches fails, so the allowlist only shrinks (ADR 0011).
 
 Ratchets only tighten: when a check prints a hint that a number fell, lower it in the JSON file
 in the same PR (`node scripts/check-static-ratchets.ts --write` rewrites `static.json` and

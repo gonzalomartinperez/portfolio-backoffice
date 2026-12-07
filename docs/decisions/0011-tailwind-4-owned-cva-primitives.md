@@ -71,8 +71,10 @@ Chosen option: 1.
   This goes away when the shell migrates in M5.
 - Rem values that are not on Tailwind's scale (0.65rem, 0.85rem, clamp widths) and the 44 px target
   size are written as arbitrary values in the primitives, copied from the module they replace, so
-  pixels do not move. The M5 pass moves them onto the scale, and guard G10 (colour literals, and in
-  M5 arbitrary lengths) needs an allowlist for these files until then.
+  pixels do not move. The M5 pass moves them onto the scale. Guard G10 (`scripts/check-arbitrary-values.ts`,
+  in `npm run quality:static`) fails any arbitrary length not listed in
+  `quality/ratchets/arbitrary-values.json` (file, exact value, reason) and any list entry that no
+  longer matches, so the list only shrinks; a colour literal in brackets is never allowlisted.
 - Migrated now: the sign-in page, the privacy page, the access page and its invitation form,
   revoke dialog and account-linking section (`auth.module.css` is deleted) and the Button
   (`button.module.css` is deleted). The three remaining modules (analytics metrics and report,
@@ -92,8 +94,8 @@ Chosen option: 1.
   `clsx`, `tailwind-merge`) plus Style Dictionary for ADR 0012; all are permissively licensed and
   pinned.
 - Bad: arbitrary rem values and `data-[variant]` selectors are parity scaffolding that must be
-  removed in M5, and class strings are long until the primitives absorb them. No tool checks
-  arbitrary values yet, and `bg-[#fff]` still compiles; only the named palette is gone.
+  removed in M5, and class strings are long until the primitives absorb them. `bg-[#fff]`
+  still compiles, but G10 fails it; only lengths in the allowlist are tolerated until M5.
 - Bad: a `data-[variant=...]:` colour has specificity 0,2,0 and `tailwind-merge` sees it as a
   different modifier from a plain `bg-*`, so a caller's `className="bg-surface-raised"` does not
   replace the variant colour. Callers change a colour by choosing a variant, not by overriding it.
