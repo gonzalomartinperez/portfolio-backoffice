@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { missingTestReferences, securityControlsDocument } from "./docs-test-references.ts";
 
 const files = [
   ...new Set(
@@ -30,5 +31,13 @@ for (const file of files) {
     }
   }
 }
+if (existsSync(securityControlsDocument))
+  for (const file of missingTestReferences(
+    readFileSync(securityControlsDocument, "utf8"),
+    existsSync,
+  )) {
+    console.error(`Missing test referenced by ${securityControlsDocument}: ${file}`);
+    missing++;
+  }
 console.log(`Documentation: ${count} local links checked, ${missing} missing.`);
 if (missing) process.exitCode = 1;

@@ -14,7 +14,7 @@ release tag in a comment.
 | security | shared `security.yml` | every run (`base`) | zizmor, actionlint, gitleaks and dependency review with the licence allow-list |
 | static | this repository | docs, harness, code, contract, workflow | Frozen installs, both `npm audit` runs, `npm run check` (format, lint, types, Vitest unit/contract/architecture tests with the coverage floors of `quality/ratchets/coverage.json`, docs, licences, skills, public-file and history secret scan) and generated-contract drift |
 | database | this repository | code, contract, workflow | Unit and `integration` Vitest projects with coverage (`npm run test:coverage`, Testcontainers PostgreSQL 18, digest pinned); on pull requests the diff coverage gate (`scripts/diff-coverage.ts`): changed executable lines of TypeScript modules under `src/` outside `src/app/` need 90 % on auth and DAL code and 80 % elsewhere (`.tsx` joins with the component project) |
-| component | this repository | code, contract, workflow | The `component` Vitest project (Browser Mode, Playwright provider, headless Chromium and WebKit) against `tests/component/**/*.test.tsx`; browsers installed with `playwright install --with-deps --only-shell chromium webkit`; no PostgreSQL |
+| component | this repository | code, contract, workflow | The `component` Vitest project (Browser Mode, Playwright provider, headless Chromium and WebKit) against `tests/component/**/*.test.tsx`; browsers installed with `playwright install --with-deps --only-shell chromium webkit`; no PostgreSQL. A second step, `npm run test:component:coverage`, reruns the project in Chromium only with V8 coverage (the V8 provider needs the Chrome DevTools Protocol, which WebKit lacks) and uploads `component-coverage` (lcov and summary, seven days). Measure only: no gate consumes it yet |
 | build | this repository | code, contract, workflow | Build the image once as a tarball artifact with its SHA-256; file-listing and secret checks before upload |
 | scan | this repository | code, contract, workflow | Load that tarball; container-structure-test, dockle, Grype (fixable HIGH/CRITICAL fail) and a Syft CycloneDX SBOM artifact |
 | container | this repository | code, contract, workflow | Load that tarball; migrated readiness, bounded runtime, anonymous workload and SIGTERM |
@@ -109,12 +109,12 @@ no serious or critical violation, then no violation at all (`expectNoWcagViolati
 `keyboard.spec.ts` covers the skip link, visible focus on primary controls and reduced motion;
 `reflow.spec.ts` checks no horizontal overflow (document, body and elements in `main`, except
 intentional scrollers) at 320 and 640 CSS px (400 % and 200 % zoom of
-1280 px) in en and es. Dialog Escape and focus restoration stay in `access-control.spec.ts`.
+1280 px) plus 1920 px, in en and es. Dialog Escape and focus restoration stay in `access-control.spec.ts`.
 
 ### Visual regression baseline (pre-redesign)
 
 `tests/browser/visual.spec.ts` (tag `@visual`) captures the **current** UI as the safety net for
-M3-M4: overview, analytics, access, sign-in (EN and ES) and privacy (EN), each in dark and light at
+M3-M4: overview, analytics, access, sign-in and privacy (EN and ES), each in dark and light at
 390, 768 and 1440 px, full page, with reduced motion and CSS animations disabled
 (`maxDiffPixelRatio` 0.002). The baselines in `tests/browser/__screenshots__/` are labelled
 pre-redesign and are re-approved at M5. The `visual-*` projects exist only with `VISUAL=1`, and the
@@ -264,7 +264,8 @@ Both are enforced from the first run on the ratchet baseline, the values measure
 runner (PBO-M2-9); they tighten at M3 and M5. Allowed noise before a median is a regression:
 performance 5 points, accessibility and best practices 0, total blocking time x1.5 + 50 ms,
 largest contentful paint x1.25 + 100 ms, layout shift +0.02, script bytes +1 % + 512 B. A
-ratchet route that was not measured fails. The job keeps only the numeric
+ratchet route that was not measured fails. Independently of the ratchet, `/` above the absolute
+170,000 B script budget (`ABSOLUTE_SCRIPT_BYTES`) fails, so relative noise cannot hide a breach. The job keeps only the numeric
 `budget-summary` artifact (14 days). To record better values from that artifact:
 `node scripts/lighthouse-gate.ts --from summary.json --write` (values only move in the
 favourable direction). Locally: `npm run build`, an isolated fixture database as in the README,
@@ -273,10 +274,8 @@ the runner.
 
 ## Required check
 
-Branch protection still requires the context **Required checks**. A tiny `required-checks`
-alias job with that display name mirrors `ci-gate` (it passes only when `ci-gate` succeeded),
-so both contexts exist on every run. The owner-supervised ruleset step (PBO-M1-11) can then
-require `ci-gate` without a protection gap and delete the alias afterwards.
+The only required context is `ci-gate`, enforced by the `standard-develop` and `standard-main`
+rulesets. The transitional `Required checks` alias job was deleted after the ruleset switch.
 
 ## Release
 
@@ -330,6 +329,20 @@ or malformed input, including an explicit path that does not exist, return 2; a 
 job measures unit coverage, downloads the flaky report when available and retains the
 scorecard artifact for 14 days, including when evaluation finds a regression.
 
+Automatic probes (`scripts/scorecard/evidence.ts`) add readings where an axis had none: D5 the public-file secret scan (needs full git history, so the nightly job checks out
+all history) and the presence of the threat model and control map, D7 the presence of the SLO document and the structured logger
+(absent files are named gaps), D8 the docs and skills checks and the README length (80 to 180
+lines). A probe is a reading with threshold 0 (lower is better), or a named gap when it cannot be
+measured; a timeout or signal is a gap and a spawn failure follows the same `EPERM`/`ENOENT` rule as the
+static tools. Without any probe result (fallback) D5, D7 and D8 each carry a `probes` gap. The
+D1 guard stays a roadmap gap until the guards expose a CLI.
+
+Same-commit evidence: `--provenance <file>` takes `{ "mutation": "<sha>", "bundle": "<sha>" }`
+and the run compares each entry with `--commit`. A `mutation`, `bundle`, `lighthouse` or `a11y`
+artifact whose recorded commit is missing or different is dropped, recorded as an
+`<artifact>.evidence-commit` regression (exit 1) and a named gap, so stale evidence never yields
+a verdict. `coverage` and `flaky` are produced in the same job and need no entry.
+
 Scorecard artifact formats:
 
 - `--bundle`: `{ "routes": { "/": { "bytes": 1234 } } }`; every numeric metric is lower-is-better.
@@ -374,9 +387,9 @@ manual dispatch and on pull requests that change the workflow. It mutates the wh
 concurrency 4 (budget 90 minutes) and runs
 `npm run mutation:gate -- --full --ratchet quality/ratchets/mutation.json`, which adds the
 committed floors to the fixed thresholds. The baseline, measured on the runner on 2026-11-14
-over 1,591 mutants in about 3 minutes (CI run 43646475028): overall 74.73 % (floor 72, two
-points under for run-to-run variance, and below the 75 "low" mark, so raising it is M3+ test
-work) and permission module 98.94 % (floor 85). No-coverage
+over 1,591 mutants in about 3 minutes (CI run 43646475028): overall 74.73 % (floor 74 since 2026-12-05, PBO-M3-12, after two
+green develop full runs measured 74.73 again; it was 72. It stays below the 75 "low" mark, so
+reaching that is M3+ test work) and permission module 98.94 % (floor 85). No-coverage
 mutants count against the score; compile errors, runtime errors, ignored and pending mutants do
 not. JSON and HTML reports stay under ignored `reports/mutation/`; the workflow keeps the JSON
 report for 14 days.
