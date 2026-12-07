@@ -267,24 +267,30 @@ function splitTopLevel(value: string): string[] {
   return parts.map((part) => part.trim()).filter(Boolean);
 }
 
-export function motionViolations(css: string, file = "css"): string[] {
-  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "");
+function animatedProperty(kind: string, entry: string): string {
+  if (kind.toLowerCase() !== "transition") return entry;
+  return entry.split(/\s+/).find((token) => !timingToken.test(token)) ?? "";
+}
+
+function transitionViolations(stripped: string, file: string): string[] {
   const violations: string[] = [];
   for (const match of stripped.matchAll(
     /(?<![\w-])(?:-webkit-)?(transition-property|transition)\s*:\s*([^;}]+)/gi,
   )) {
     const value = (match[2] ?? "").replace(/!important/i, "").trim();
     for (const entry of splitTopLevel(value)) {
-      const property =
-        match[1]?.toLowerCase() === "transition"
-          ? (entry.split(/\s+/).find((token) => !timingToken.test(token)) ?? "")
-          : entry;
+      const property = animatedProperty(match[1] ?? "", entry);
       if (!motionProperties.has(property.toLowerCase()))
         violations.push(
           `${file}: ${match[1]} animates "${property}"; only transform and opacity may`,
         );
     }
   }
+  return violations;
+}
+
+function keyframeViolations(stripped: string, file: string): string[] {
+  const violations: string[] = [];
   for (const frames of stripped.matchAll(
     /@(?:-webkit-)?keyframes\s+[\w-]+\s*\{((?:[^{}]*\{[^}]*\})*[^{}]*)\}/g,
   ))
@@ -294,6 +300,11 @@ export function motionViolations(css: string, file = "css"): string[] {
           `${file}: @keyframes declares "${declaration[1]}"; only transform and opacity may animate`,
         );
   return violations;
+}
+
+export function motionViolations(css: string, file = "css"): string[] {
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  return [...transitionViolations(stripped, file), ...keyframeViolations(stripped, file)];
 }
 
 // Tailwind utilities that animate more than transform and opacity: the bare `transition` and the

@@ -1,5 +1,5 @@
 import { LinkAccount } from "../../features/auth/entry.tsx";
-import { authCopy, authLocale } from "../../features/auth/presentation/copy.ts";
+import { type AuthLocale, authCopy, authLocale } from "../../features/auth/presentation/copy.ts";
 import { InviteForm } from "../../features/auth/presentation/invite-form.tsx";
 import { RevokeControl } from "../../features/auth/presentation/revoke-control.tsx";
 import { getAuthLocale, getAuthRuntime, requireOwner } from "../../server/auth/session.ts";
@@ -73,32 +73,43 @@ export default async function AccessPage({
         ) : (
           <ul className={list()}>
             {data.invitations.map((invite) => (
-              <li className={row()} key={invite.id}>
-                <span>
-                  {invite.email} ·{" "}
-                  {invite.consumed_at
-                    ? copy.used
-                    : invite.revoked_at
-                      ? copy.revoked
-                      : invite.expires_at.getTime() < Date.now()
-                        ? copy.expired
-                        : copy.pending}
-                </span>
-                {!invite.consumed_at &&
-                  !invite.revoked_at &&
-                  invite.expires_at.getTime() >= Date.now() && (
-                    <RevokeControl
-                      id={invite.id}
-                      kind="invitation"
-                      subject={invite.email}
-                      locale={locale}
-                    />
-                  )}
-              </li>
+              <InvitationRow key={invite.id} invite={invite} copy={copy} locale={locale} />
             ))}
           </ul>
         )}
       </section>
     </main>
+  );
+}
+
+type AuthCopy = (typeof authCopy)[AuthLocale];
+type AccessData = Awaited<ReturnType<ReturnType<typeof getAuthRuntime>["store"]["list"]>>;
+
+function invitationStatus(invite: AccessData["invitations"][number], copy: AuthCopy): string {
+  if (invite.consumed_at) return copy.used;
+  if (invite.revoked_at) return copy.revoked;
+  return invite.expires_at.getTime() < Date.now() ? copy.expired : copy.pending;
+}
+
+function InvitationRow({
+  invite,
+  copy,
+  locale,
+}: {
+  invite: AccessData["invitations"][number];
+  copy: AuthCopy;
+  locale: AuthLocale;
+}) {
+  const revocable =
+    !invite.consumed_at && !invite.revoked_at && invite.expires_at.getTime() >= Date.now();
+  return (
+    <li className={row()}>
+      <span>
+        {invite.email} · {invitationStatus(invite, copy)}
+      </span>
+      {revocable && (
+        <RevokeControl id={invite.id} kind="invitation" subject={invite.email} locale={locale} />
+      )}
+    </li>
   );
 }

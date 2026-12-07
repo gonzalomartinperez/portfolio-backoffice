@@ -9,7 +9,7 @@ export type LogLevel = "debug" | "info" | "warn" | "error";
 export type LogFields = Record<string, unknown>;
 
 const order: Record<LogLevel, number> = { debug: 10, info: 20, warn: 30, error: 40 };
-export const redacted = "[redacted]";
+const redacted = "[redacted]";
 
 const sensitiveKey =
   /e-?mail|token|cookie|secret|passw(?:or)?d|passwd|authori[sz]ation|auth|credential|key|signature|session|csrf|bearer|connection|dsn|database-?_?url|jwt|otp|hash|phone|address|(?:^|[-_.])ip$/i;
@@ -48,32 +48,56 @@ export function redactString(value: string): string {
 const isError = (value: object) =>
   value instanceof Error || Object.prototype.toString.call(value) === "[object Error]";
 
-export function redact(value: unknown, depth = 0, path = new WeakSet<object>()): unknown {
+const notLeaf = Symbol("not-leaf");
+
+function redactPrimitive(value: unknown): unknown {
   if (typeof value === "string") return redactString(value);
   if (value === null || typeof value === "number" || typeof value === "boolean") return value;
   if (value === undefined) return undefined;
   if (typeof value === "bigint") return value.toString();
   if (typeof value === "function" || typeof value === "symbol") return "[unserializable]";
-  if (isError(value)) return { name: (value as Error).name };
+  return notLeaf;
+}
+
+function redactLeaf(value: unknown): unknown {
+  const primitive = redactPrimitive(value);
+  if (primitive !== notLeaf) return primitive;
+  if (isError(value as object)) return { name: (value as Error).name };
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
   if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer)
     return `[binary ${value.byteLength} bytes]`;
-  if (depth >= maxDepth || path.has(value)) return "[truncated]";
-  path.add(value);
+  return notLeaf;
+}
+
+function redactArray(value: unknown[], depth: number, path: WeakSet<object>): unknown[] {
+  const items = value.slice(0, maxItems).map((item) => redact(item, depth + 1, path));
+  return value.length > maxItems ? [...items, `[${value.length - maxItems} more]`] : items;
+}
+
+function redactEntry(key: string, item: unknown, depth: number, path: WeakSet<object>): unknown {
+  if (key === "request_id" && typeof item === "string" && requestIdShape.test(item)) return item;
+  return sensitiveKey.test(key) ? redacted : redact(item, depth + 1, path);
+}
+
+function redactRecord(value: object, depth: number, path: WeakSet<object>) {
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value).slice(0, maxItems))
+    out[key] = redactEntry(key, item, depth, path);
+  return out;
+}
+
+export function redact(value: unknown, depth = 0, path = new WeakSet<object>()): unknown {
+  const leaf = redactLeaf(value);
+  if (leaf !== notLeaf) return leaf;
+  const container = value as object;
+  if (depth >= maxDepth || path.has(container)) return "[truncated]";
+  path.add(container);
   try {
-    if (Array.isArray(value)) {
-      const items = value.slice(0, maxItems).map((item) => redact(item, depth + 1, path));
-      return value.length > maxItems ? [...items, `[${value.length - maxItems} more]`] : items;
-    }
-    const out: Record<string, unknown> = {};
-    for (const [key, item] of Object.entries(value).slice(0, maxItems)) {
-      if (key === "request_id" && typeof item === "string" && requestIdShape.test(item))
-        out[key] = item;
-      else out[key] = sensitiveKey.test(key) ? redacted : redact(item, depth + 1, path);
-    }
-    return out;
+    return Array.isArray(container)
+      ? redactArray(container, depth, path)
+      : redactRecord(container, depth, path);
   } finally {
-    path.delete(value);
+    path.delete(container);
   }
 }
 
