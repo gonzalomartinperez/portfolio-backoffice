@@ -26,7 +26,7 @@ const viewer: Case[] = [
 const owner: Case[] = [{ name: "access", path: "/access", locales: ["en", "es"] }];
 const anonymous: Case[] = [
   { name: "sign-in", path: "/sign-in", locales: ["en", "es"] },
-  { name: "privacy", path: "/privacy", locales: ["en"] },
+  { name: "privacy", path: "/privacy", locales: ["en", "es"] },
 ];
 
 async function capture(page: Page, { name, path }: Case, locale: "en" | "es") {
