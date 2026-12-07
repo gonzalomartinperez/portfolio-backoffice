@@ -274,10 +274,8 @@ the runner.
 
 ## Required check
 
-Branch protection still requires the context **Required checks**. A tiny `required-checks`
-alias job with that display name mirrors `ci-gate` (it passes only when `ci-gate` succeeded),
-so both contexts exist on every run. The owner-supervised ruleset step (PBO-M1-11) can then
-require `ci-gate` without a protection gap and delete the alias afterwards.
+The only required context is `ci-gate`, enforced by the `standard-develop` and `standard-main`
+rulesets. The transitional `Required checks` alias job was deleted after the ruleset switch.
 
 ## Release
 
@@ -330,6 +328,20 @@ warn-mode ratchet older than 14 days or missing a valid `warnSince` date (future
 or malformed input, including an explicit path that does not exist, return 2; a successful evaluation returns 0. The nightly `scorecard`
 job measures unit coverage, downloads the flaky report when available and retains the
 scorecard artifact for 14 days, including when evaluation finds a regression.
+
+Automatic probes (`scripts/scorecard/evidence.ts`) add readings where an axis had none: D5 the public-file secret scan (needs full git history, so the nightly job checks out
+all history) and the presence of the threat model and control map, D7 the presence of the SLO document and the structured logger
+(absent files are named gaps), D8 the docs and skills checks and the README length (80 to 180
+lines). A probe is a reading with threshold 0 (lower is better), or a named gap when it cannot be
+measured; a timeout or signal is a gap and a spawn failure follows the same `EPERM`/`ENOENT` rule as the
+static tools. Without any probe result (fallback) D5, D7 and D8 each carry a `probes` gap. The
+D1 guard stays a roadmap gap until the guards expose a CLI.
+
+Same-commit evidence: `--provenance <file>` takes `{ "mutation": "<sha>", "bundle": "<sha>" }`
+and the run compares each entry with `--commit`. A `mutation`, `bundle`, `lighthouse` or `a11y`
+artifact whose recorded commit is missing or different is dropped, recorded as an
+`<artifact>.evidence-commit` regression (exit 1) and a named gap, so stale evidence never yields
+a verdict. `coverage` and `flaky` are produced in the same job and need no entry.
 
 Scorecard artifact formats:
 
