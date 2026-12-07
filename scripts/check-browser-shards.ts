@@ -18,13 +18,19 @@ function* specsOf(suite: unknown): Generator<unknown> {
 function counts(test: unknown, kind: "listed" | "executed"): boolean {
   if (supportProjects.has(text(field(test, "projectName")))) return false;
   if (kind === "listed") return field(test, "expectedStatus") !== "skipped";
-  return list(field(test, "results") ?? []).some((result) => field(result, "status") !== "skipped");
+  const results = list(field(test, "results") ?? []);
+  if (results.some((result) => field(result, "status") !== "skipped")) return true;
+  // A test that started and then skipped itself (test.skip(condition) inside the body) did run
+  // far enough to be recorded and annotated; a test that never ran has no result at all.
+  const annotations = list(field(test, "annotations") ?? []);
+  return results.length > 0 && annotations.some((item) => field(item, "type") === "skip");
 }
 
 /**
  * `listed` reads a `--list` report and drops tests declared skipped; `executed` reads a merged
- * run report and keeps only tests with at least one result that is not `skipped`, so a test that
- * never ran (or was skipped at runtime) is reported as missing.
+ * run report and keeps tests with at least one result that is not `skipped`, or whose only results are `skipped`
+ * with a `skip` annotation (a runtime self-skip such as a Chromium-only check), so a test that
+ * never ran is reported as missing.
  */
 export function testIds(report: unknown, kind: "listed" | "executed" = "listed"): Set<string> {
   const ids = new Set<string>();

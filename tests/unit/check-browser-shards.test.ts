@@ -56,12 +56,18 @@ const withResults = (
   title: string,
   statuses: string[],
   expectedStatus = "passed",
+  annotations: { type: string }[] = [],
 ) => ({
   file: "a.spec.ts",
   line: 1,
   title,
   tests: [
-    { projectName: project, expectedStatus, results: statuses.map((status) => ({ status })) },
+    {
+      projectName: project,
+      expectedStatus,
+      annotations,
+      results: statuses.map((status) => ({ status })),
+    },
   ],
 });
 
@@ -76,6 +82,11 @@ test("executed ids need a result that is not skipped; listed ids drop declared s
     "p | a.spec.ts:1 | ran",
     "p | a.spec.ts:1 | retried",
   ]);
+  const selfSkipped = report(
+    withResults("p", "chromium only", ["skipped"], "passed", [{ type: "skip" }]),
+    withResults("p", "annotated but never ran", [], "passed", [{ type: "skip" }]),
+  );
+  assert.deepEqual([...testIds(selfSkipped, "executed")], ["p | a.spec.ts:1 | chromium only"]);
   const listed = report(withResults("p", "a", [], "passed"), withResults("p", "b", [], "skipped"));
   assert.deepEqual([...testIds(listed)], ["p | a.spec.ts:1 | a"]);
 });
