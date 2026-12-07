@@ -405,9 +405,9 @@ manual dispatch and on pull requests that change the workflow. It mutates the wh
 concurrency 4 (budget 90 minutes) and runs
 `npm run mutation:gate -- --full --ratchet quality/ratchets/mutation.json`, which adds the
 committed floors to the fixed thresholds. The baseline, measured on the runner on 2026-11-14
-over 1,591 mutants in about 3 minutes (CI run 43646475028): overall 74.73 % (floor 74 since 2026-12-05, PBO-M3-12, after two
+over 1,591 mutants in about 3 minutes (CI run 43646475028): overall 74.73 % (floor 74 from 2026-12-05, PBO-M3-12, after two
 green develop full runs measured 74.73 again; it was 72. It stays below the 75 "low" mark, so
-reaching that is M3+ test work) and permission module 98.94 % (floor 85). No-coverage
+reaching that is M3+ test work) and permission module 98.94 % (floor 85). On 2026-12-07 (PBO-M6B) three green develop full runs measured 88.81 % overall and 100 % permission over 1,501 mutants, and the floors rose to 88 and 98. No-coverage
 mutants count against the score; compile errors, runtime errors, ignored and pending mutants do
 not. JSON and HTML reports stay under ignored `reports/mutation/`; the workflow keeps the JSON
 report for 14 days.
