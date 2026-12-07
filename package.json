@@ -16,6 +16,7 @@
     "scorecard": "node scripts/scorecard/run.ts",
     "budgets": "node scripts/lighthouse-gate.ts",
     "quality:static": "node scripts/check-static-ratchets.ts && node scripts/build-tokens.ts --check && node scripts/check-tokens.ts",
+    "kit:check": "node scripts/check-kit.ts",
     "contract:check": "node scripts/check-contract.ts",
     "contract:generate": "npm run generate --prefix tooling/api-contract",
     "test:browser": "playwright test",

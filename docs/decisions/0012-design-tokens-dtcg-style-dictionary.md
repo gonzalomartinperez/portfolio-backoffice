@@ -62,10 +62,17 @@ Chosen option: 1.
   `src/design/theme.css`, the one file guard G10 exempts from the "no colour literal" rule when it
   lands. This ADR covers the pipeline only; the plan's second half of ADR 0012 (kit distribution
   and the Instrument blue identity) is deferred, as stated above and under "Not done".
-- Kit distribution: **not built.** The planned home is `engineering-standards/design-kit/` with a
-  `kit.lock.json` and a CI hash check (PBO-D6), but that directory does not exist yet, and a
-  synthetic lock would claim a sync that never happened. Until it exists this repository is the
-  only consumer, the token names are the contract, and `check-kit` is future work.
+- Kit distribution: the tooling is built, the upstream is not. `scripts/check-kit.ts` verifies
+  `kit.lock.json` (upstream repository, path and commit; the path, source and SHA-256 of every
+  copied file): a local edit, a deleted copy, a duplicate entry, a path outside `tokens/`,
+  `src/design/` and `src/shared/ui/` or outside the repository, and (with `--source <dir>`) a kit
+  that changed since the lock all fail. `--sync <dir> --commit <sha>` copies the files named by the
+  kit's `kit.manifest.json` (`{ "files": [{ "source", "path" }] }`, this repository's proposal for
+  the upstream contract) and writes the lock. The planned home is `engineering-standards/design-kit/`
+  (PBO-D6), which still does not exist, so **no `kit.lock.json` is committed**: a synthetic lock would
+  claim a sync that never happened. Without a lock the check reports "not adopted" and passes; the
+  first real sync (PBO-M5-1) commits the lock and switches `npm run kit:check` to `--require`, which
+  makes a missing lock a failure.
 
 ## Consequences
 
@@ -79,7 +86,8 @@ Chosen option: 1.
 - Bad: tokens are CSS strings, not the DTCG 2025.10 colour objects, until the M5 pack computes
   OKLCH values with an sRGB fallback.
 - Not done: primitive and semantic tiers (`--ref-*`, `--sys-*`), density and fluid-type tokens,
-  the kit lock and `check-kit`, and the OKLCH palette (M5).
+  the upstream `design-kit` and the first lock (`check-kit` has no lock to verify yet), and the OKLCH
+  palette (M5).
 
 ## Confirmation
 
@@ -89,3 +97,5 @@ Chosen option: 1.
 - `tests/unit/tokens.test.ts` and `npm run quality:static`: the WCAG contrast baseline measured on
   `theme.css` is identical to the one recorded before the pipeline existed.
 - `node scripts/build-tokens.ts --check`: runs in `npm run quality:static`.
+- `tests/unit/check-kit.test.ts` (`npm run kit:check`): lock parsing, sync, and the negative fixtures
+  (local edit, deleted copy, changed kit, escaping path, duplicate, short commit, bad hash).
