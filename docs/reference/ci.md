@@ -218,10 +218,12 @@ that may only improve. Baselines are committed; a count that rises, or a new loc
   pairs in `src/app/style.css` for both themes. Baseline ratios are in
   `quality/ratchets/tokens.json`; a pair already below the WCAG minimum is recorded with
   `"belowWcag": true` until the M5 redesign.
-- **Design kit** (`scripts/check-kit.ts`, `npm run kit:check`, ADR 0012): verifies `kit.lock.json`,
-  the upstream commit and SHA-256 of each file copied from `engineering-standards/design-kit`.
-  No lock is committed until that kit exists, so the check reports "not adopted" and passes;
-  `--require` fails on a missing lock and `--source <dir>` compares the lock with a kit checkout.
+- **Design kit** (`scripts/check-kit.ts`, `npm run kit:check` inside `npm run check`, ADR 0012):
+  verifies `kit.lock.json`, the upstream commit and SHA-256 of each file copied from
+  `engineering-standards/design-kit` into `tokens/` and `src/design/` (never the generated
+  `theme.css`). `quality/ratchets/kit.json` holds `adopted`: `false` until that kit exists (no lock
+  may exist, the check reports "not adopted"); once `true`, a missing lock fails. `--source <dir>`
+  compares the lock with a kit checkout.
 
 Ratchets only tighten: when a check prints a hint that a number fell, lower it in the JSON file
 in the same PR (`node scripts/check-static-ratchets.ts --write` rewrites `static.json` and

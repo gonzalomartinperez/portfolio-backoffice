@@ -25,6 +25,7 @@ test("npm run check covers the static gates in order", () => {
     "npm run license:check",
     "npm run skills:check",
     "npm run security:check",
+    "npm run kit:check",
   ]);
 });
 
