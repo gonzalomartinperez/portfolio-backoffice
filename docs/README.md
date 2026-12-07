@@ -44,6 +44,7 @@
 - [0010 Contract validation with Ajv](decisions/0010-contract-validation-ajv.md)
 - [0015 CSP nonce, HSTS, theme cookie and invitation token transport](decisions/0015-csp-nonce-hsts-theme-cookie-invitation-token.md)
 - [0016 Versioned, ledgered, forward-only migrations](decisions/0016-versioned-migrations.md)
+- [0017 Observability: logger, request id and SLOs](decisions/0017-observability-logger-request-id-slo.md)
 
 ## Evidence
 
