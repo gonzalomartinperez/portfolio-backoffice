@@ -233,11 +233,15 @@ is `tests/security/auth-harness.ts`, a scripted Better Auth runtime):
   export in `src/` (and fails if a Pages Router directory appears) and fails when
   `tests/security/authz-matrix.ts` lacks one or lists one that no longer exists. Each guarded
   surface must call its guard as its first await and have a behavioral probe. It runs the real
-  `requireAccess`, `requireOwner`, `inviteUser`, `revokeAccess` and `GET /api/operations` as
+  `requireSession`, `authorize`, `inviteUser`, `revokeAccess` and `GET /api/operations` as
   anonymous, unverified-email, revoked, viewer and owner. Actions are keyed by module path and
   export name, and duplicate identities fail. Page bodies are not executed in unit tests:
   branch-dependent guards (for example behind a query parameter) are covered only by the
   first-await rule and the browser journeys.
+- `tests/unit/action-pipeline.test.ts` is guard G9 (`scripts/check-actions.ts`): every `"use server"`
+  export must `await authorize("<resource>:manage")` as a top-level statement before any other
+  await, with negative fixtures for skipped, conditional, short-circuit, un-awaited, shadowed and
+  read-permission forms. `tests/unit/dal.test.ts` proves every DAL loader authorizes before it reads.
 - `tests/unit/security-headers.test.ts` pins the proxy and per-handler headers at the unit level
   (proxy and handler layers; it does not exercise the wire or the merged Next response). The
   proxy matcher is checked with Next's `unstable_doesMiddlewareMatch` against every enumerated

@@ -5,6 +5,8 @@
 // by tests/unit/log-redaction.test.ts) and has no framework imports, so every layer may use it.
 // It needs Node's process.stdout, so it is for the Node runtime (the Next 16 proxy runs on Node).
 
+import { environment } from "./env.ts";
+
 export type LogLevel = "debug" | "info" | "warn" | "error";
 export type LogFields = Record<string, unknown>;
 
@@ -121,7 +123,7 @@ export function formatLine(
   }
 }
 
-export function configuredLevel(raw = process.env.LOG_LEVEL): LogLevel {
+export function configuredLevel(raw = environment().logLevel): LogLevel {
   const value = raw?.toLowerCase();
   return value === "debug" || value === "warn" || value === "error" ? value : "info";
 }

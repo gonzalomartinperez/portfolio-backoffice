@@ -45,6 +45,113 @@ function sourcePlacement(file: string): SourcePlacement | null {
   return null;
 }
 
+// G1: `process.env` is read only in src/server/env.ts. src/proxy.ts is a time-boxed exception while
+// the observability PRs (#179, #185) edit it; remove the entry when it moves to env.ts. A unit test
+// fails if the entry stops matching a real read, so it cannot linger.
+export const PROCESS_ENV_ALLOWED = ["src/server/env.ts", "src/proxy.ts"];
+
+const isProcess = (node: ts.Node): boolean =>
+  (ts.isIdentifier(node) && node.text === "process") ||
+  (ts.isPropertyAccessExpression(node) &&
+    node.name.text === "process" &&
+    ts.isIdentifier(node.expression) &&
+    ["globalThis", "global"].includes(node.expression.text));
+
+const PROCESS_MODULES = ["node:process", "process"];
+
+// `process` handed around as a value (`const p = process`, `f(process)`, `{ ...process }`) would
+// hide a later `.env`; property access on it (`process.cwd()`) stays allowed.
+function bareProcessValue(node: ts.Identifier): boolean {
+  const parent = node.parent;
+  if (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent))
+    return parent.expression !== node;
+  if (ts.isTypeQueryNode(parent) || ts.isTypeOfExpression(parent)) return false;
+  const declaration =
+    (ts.isBindingElement(parent) ||
+      ts.isPropertyAssignment(parent) ||
+      ts.isImportSpecifier(parent)) &&
+    parent.name === node;
+  return !declaration;
+}
+
+const requiresProcessModule = (node: ts.CallExpression): boolean =>
+  ts.isIdentifier(node.expression) &&
+  node.expression.text === "require" &&
+  !!node.arguments[0] &&
+  ts.isStringLiteralLike(node.arguments[0]) &&
+  PROCESS_MODULES.includes(node.arguments[0].text);
+
+function readsProcessEnv(node: ts.Node): boolean {
+  if (ts.isPropertyAccessExpression(node))
+    return isProcess(node.expression) && node.name.text === "env";
+  if (ts.isElementAccessExpression(node))
+    return (
+      isProcess(node.expression) &&
+      ts.isStringLiteralLike(node.argumentExpression) &&
+      node.argumentExpression.text === "env"
+    );
+  if (ts.isVariableDeclaration(node))
+    return (
+      !!node.initializer &&
+      isProcess(node.initializer) &&
+      ts.isObjectBindingPattern(node.name) &&
+      node.name.elements.some(
+        (element) => (element.propertyName ?? element.name).getText() === "env",
+      )
+    );
+  if (ts.isIdentifier(node) && node.text === "process" && bareProcessValue(node)) return true;
+  if (ts.isCallExpression(node) && requiresProcessModule(node)) return true;
+  if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier))
+    return (
+      PROCESS_MODULES.includes(node.moduleSpecifier.text) &&
+      !!node.importClause &&
+      (!!node.importClause.name ||
+        (!!node.importClause.namedBindings &&
+          (ts.isNamespaceImport(node.importClause.namedBindings) ||
+            node.importClause.namedBindings.elements.some(
+              (element) => (element.propertyName ?? element.name).text === "env",
+            ))))
+    );
+  return false;
+}
+
+export function processEnvReads(file: string, source: string): number {
+  const tree = ts.createSourceFile(path.resolve(file), source, ts.ScriptTarget.Latest, true);
+  let reads = 0;
+  const visit = (node: ts.Node) => {
+    if (readsProcessEnv(node)) reads++;
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return reads;
+}
+
+function environmentErrors(file: string, source: string): string[] {
+  const relative = path.relative(process.cwd(), file).split(path.sep).join("/");
+  if (PROCESS_ENV_ALLOWED.includes(relative) || processEnvReads(file, source) === 0) return [];
+  return ["process.env outside src/server/env.ts"];
+}
+
+const INFRA_PACKAGES = ["pg", "pg-pool", "better-auth", "@better-auth", "better-call", "kysely"];
+
+// G2: routes and pages reach the system only through server/*, a feature's presentation or entry,
+// and shared/*; adapters, application, domain and infrastructure packages stay behind the server.
+function appDependencyErrors(
+  placement: SourcePlacement | null,
+  specifier: string,
+  destination: string | null,
+): string[] {
+  if (placement !== "app") return [];
+  if (INFRA_PACKAGES.some((name) => specifier === name || specifier.startsWith(`${name}/`)))
+    return ["app infrastructure dependency"];
+  const features = path.resolve("src/features");
+  if (!destination || !within(destination, features)) return [];
+  const [, layer] = path.relative(features, destination).split(path.sep);
+  return layer === "presentation" || /^entry(?:\.[^.]+)*$/.test(layer ?? "")
+    ? []
+    : ["app feature dependency"];
+}
+
 export function boundaryErrors(file: string, source: string) {
   const filename = path.resolve(file);
   const placement = sourcePlacement(filename);
@@ -60,7 +167,8 @@ export function boundaryErrors(file: string, source: string) {
   const errors: string[] = placement === null ? ["unclassified source"] : [];
   function dependency(specifier: unknown) {
     if (typeof specifier !== "string") {
-      if (domain || application || presentation) errors.push("computed dependency");
+      if (domain || application || presentation || placement === "app")
+        errors.push("computed dependency");
       return;
     }
     const destination = destinationFor(filename, specifier);
@@ -96,6 +204,7 @@ export function boundaryErrors(file: string, source: string) {
         destination.replace(/\.(?:[cm]?ts|tsx)$/, "") === path.join(feature, "entry"))
     )
       errors.push("adapter outer dependency");
+    errors.push(...appDependencyErrors(placement, specifier, destination));
     if (!adapter && destination && within(destination, path.resolve("contracts")))
       errors.push("wire schema dependency");
   }
@@ -174,6 +283,7 @@ export function boundaryErrors(file: string, source: string) {
     ts.forEachChild(node, inspect);
   }
   inspect(tree);
+  errors.push(...environmentErrors(filename, source));
   for (const name of source.match(/NEXT_PUBLIC_[A-Z_]+/g) ?? [])
     errors.push(`public environment variable: ${name}`);
   return errors;
