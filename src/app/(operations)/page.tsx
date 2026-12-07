@@ -4,6 +4,7 @@ import { Dashboard } from "../../features/operations/presentation/dashboard";
 import { FeedbackOverview } from "../../features/operations/presentation/feedback";
 import { loadProductAnalytics } from "../../server/analytics";
 import { getAuthLocale, getThemePreference, requireAccess } from "../../server/auth/session";
+import { environment } from "../../server/env.ts";
 import { loadFeedback, loadGrafanaDestination, loadOperations } from "../../server/operations";
 import { SectionSkeleton } from "../../shared/ui/route-states";
 export const dynamic = "force-dynamic";
@@ -46,7 +47,7 @@ export default async function Page({
       role={access.role}
       locale={locale}
       theme={await getThemePreference()}
-      fixture={process.env.OPERATIONS_SOURCE_MODE === "fixture"}
+      fixture={environment().operations.fixtureMode}
       grafanaUrl={loadGrafanaDestination()}
     />
   );

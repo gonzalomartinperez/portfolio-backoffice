@@ -6,21 +6,24 @@ import { readProductReport } from "../features/analytics/application/read-report
 import type { ProductRead } from "../features/analytics/domain/models";
 import type { ProductReportRead, ReportSelection } from "../features/analytics/domain/report";
 import { reportSelection } from "../features/analytics/presentation/selection";
+import { environment } from "./env.ts";
 export function loadProductAnalytics() {
+  const { operations } = environment();
   return readProductAnalytics(
     createProductHttp({
-      enabled: process.env.PRODUCT_ANALYTICS_ENABLED === "true",
-      origin: process.env.OPERATIONS_API_ORIGIN,
-      token: process.env.OPERATIONS_READ_TOKEN,
+      enabled: operations.productAnalyticsEnabled,
+      origin: operations.apiOrigin,
+      token: operations.readToken,
     }),
   );
 }
 export function loadProductReport(selection: ReportSelection) {
+  const { operations } = environment();
   return readProductReport(
     createProductReportHttp({
-      enabled: process.env.PRODUCT_ANALYTICS_ENABLED === "true",
-      origin: process.env.OPERATIONS_API_ORIGIN,
-      token: process.env.OPERATIONS_READ_TOKEN,
+      enabled: operations.productAnalyticsEnabled,
+      origin: operations.apiOrigin,
+      token: operations.readToken,
     }),
     selection,
   );
