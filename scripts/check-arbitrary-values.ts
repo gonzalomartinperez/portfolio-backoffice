@@ -70,64 +70,74 @@ function lastSegment(token: string): string {
 /** Drops a Tailwind type hint (`length:var(--x)`) and turns underscores back into spaces. */
 const plainValue = (raw: string) => raw.replace(/^[a-z-]+:(?=var\()/, "").replaceAll("_", " ");
 
+/** The finding for one class-like token, or null when it is not an arbitrary value to report. */
+function findingFor(file: string, token: string): Finding | null {
+  const utility = lastSegment(token);
+  if (ARBITRARY_PROPERTY.test(utility)) return { file, value: utility, kind: "property" };
+  const raw = UTILITY.exec(utility)?.[1];
+  if (raw === undefined) return null;
+  const value = plainValue(raw);
+  if (TOKEN_REFERENCE.test(value)) return null;
+  if (isColour(value)) return { file, value: raw, kind: "colour" };
+  return /\d/.test(value) ? { file, value: raw, kind: "value" } : null;
+}
+
 /** Findings for the class-like tokens of one source text (comments and strings alike). */
 export function arbitraryValues(file: string, source: string): Finding[] {
-  const findings: Finding[] = [];
   // Tailwind forbids spaces in a class, so quotes and whitespace delimit candidates; punctuation
   // of the surrounding code is trimmed from the ends only (a value may contain commas and parens).
-  for (const piece of source.split(/[\s"'`]+/)) {
-    const token = piece.replace(/^[({,;]+|[),;}]+$/g, "");
-    if (!token.includes("[")) continue;
-    const utility = lastSegment(token);
-    if (ARBITRARY_PROPERTY.test(utility)) {
-      findings.push({ file, value: utility, kind: "property" });
-      continue;
+  return source
+    .split(/[\s"'`]+/)
+    .map((piece) => piece.replace(/^[({,;]+|[),;}]+$/g, ""))
+    .filter((token) => token.includes("["))
+    .flatMap((token) => findingFor(file, token) ?? []);
+}
+
+const keyOf = (file: string, value: string) => `${file}\0${value}`;
+
+/** Colour and property findings are errors on their own; values are counted per file and value. */
+function directErrors(findings: readonly Finding[]): string[] {
+  return findings.flatMap((finding) => {
+    if (finding.kind === "colour")
+      return [`${finding.file}: colour literal in arbitrary value [${finding.value}]; use a token`];
+    if (finding.kind === "property")
+      return [`${finding.file}: arbitrary property ${finding.value}; add a primitive or token`];
+    return [];
+  });
+}
+
+function countValues(findings: readonly Finding[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const finding of findings)
+    if (finding.kind === "value") {
+      const key = keyOf(finding.file, finding.value);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    const raw = UTILITY.exec(utility)?.[1];
-    if (raw === undefined) continue;
-    const value = plainValue(raw);
-    if (TOKEN_REFERENCE.test(value)) continue;
-    if (isColour(value)) findings.push({ file, value: raw, kind: "colour" });
-    else if (/\d/.test(value)) findings.push({ file, value: raw, kind: "value" });
-  }
-  return findings;
+  return counts;
 }
 
 /** Errors for the findings of the tree against the allowlist, plus entries that no longer fit. */
 export function arbitraryValueErrors(findings: readonly Finding[], allowed: readonly Allowed[]) {
-  const errors: string[] = [];
-  const counts = new Map<string, number>();
-  for (const finding of findings) {
-    if (finding.kind === "colour")
-      errors.push(
-        `${finding.file}: colour literal in arbitrary value [${finding.value}]; use a token`,
-      );
-    else if (finding.kind === "property")
-      errors.push(`${finding.file}: arbitrary property ${finding.value}; add a primitive or token`);
-    else {
-      const key = `${finding.file}\0${finding.value}`;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-  }
-  const limits = new Map(allowed.map((entry) => [`${entry.file}\0${entry.value}`, entry.count]));
-  for (const [key, found] of counts) {
+  const counts = countValues(findings);
+  const limits = new Map(allowed.map((entry) => [keyOf(entry.file, entry.value), entry.count]));
+  const over = [...counts].flatMap(([key, found]) => {
     const [file, value] = key.split("\0");
     const limit = limits.get(key);
     if (limit === undefined)
-      errors.push(
-        `${file}: arbitrary value [${value}] is not allowlisted; use the scale or a token`,
-      );
-    else if (found > limit)
-      errors.push(`${file}: [${value}] appears ${found} times, the allowlist counts ${limit}`);
-  }
-  for (const entry of allowed) {
-    const found = counts.get(`${entry.file}\0${entry.value}`) ?? 0;
-    if (found < entry.count)
-      errors.push(
-        `${entry.file}: [${entry.value}] appears ${found} times, the allowlist counts ${entry.count}; lower or remove the entry`,
-      );
-  }
-  return errors;
+      return [`${file}: arbitrary value [${value}] is not allowlisted; use the scale or a token`];
+    return found > limit
+      ? [`${file}: [${value}] appears ${found} times, the allowlist counts ${limit}`]
+      : [];
+  });
+  const stale = allowed.flatMap((entry) => {
+    const found = counts.get(keyOf(entry.file, entry.value)) ?? 0;
+    return found < entry.count
+      ? [
+          `${entry.file}: [${entry.value}] appears ${found} times, the allowlist counts ${entry.count}; lower or remove the entry`,
+        ]
+      : [];
+  });
+  return [...directErrors(findings), ...over, ...stale];
 }
 
 export function readAllowlist(file: string): Allowed[] {
