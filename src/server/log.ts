@@ -33,7 +33,7 @@ const patterns: ReadonlyArray<readonly [RegExp, string]> = [
 ];
 
 // The one identifier that must survive the opaque-token rule (a UUID is 36 characters).
-const requestIdShape = /^[A-Za-z0-9._-]{8,36}$/;
+const requestIdShape = /^[A-Za-z0-9-]{8,36}$/;
 const maxDepth = 5;
 const maxString = 500;
 const scanLimit = 2048;
