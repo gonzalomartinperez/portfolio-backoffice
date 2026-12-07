@@ -6,7 +6,7 @@ export default async function NotFound() {
   const locale = await getDocumentLocale();
   const t = routeStateCopy[locale];
   return (
-    <main id="main" className="operations-shell route-state">
+    <main id="main" tabIndex={-1} className="operations-shell route-state">
       <section className="operation-card">
         <h1>{t.notFoundTitle}</h1>
         <p>{t.notFoundBody}</p>
