@@ -1,5 +1,5 @@
 {
-  "$comment": "Lighthouse 13.5 mobile (simulated throttling) medians of 5 runs per route on the GitHub ubuntu-24.04 runner, recorded 2026-11-14 from CI run 43642010798 (PBO-M2-9, scripts/lighthouse-gate.ts) and tightened 2026-12-05 (PBO-M3-12) with --write from the budget-summary artifact of green develop CI run 47487617892 (sha 7194848, after #154). Enforced from day one with the noise margins in docs/reference/ci.md; values only tighten (--write) and tighten further at M3 and M5. The 2026-11-09 audit numbers (/ mobile 60) came from a loaded workstation and are not comparable.",
+  "$comment": "Lighthouse 13.5 mobile (simulated throttling) medians of 5 runs per route on the GitHub ubuntu-24.04 runner, recorded 2026-11-14 from CI run 43642010798 (PBO-M2-9, scripts/lighthouse-gate.ts) and tightened 2026-12-05 (PBO-M3-12) with --write from the budget-summary artifact of green develop CI run 47487617892 (sha 7194848, after #154). Enforced from day one with the noise margins in docs/reference/ci.md; values only tighten (--write) and tighten further at M3 and M5. The 2026-11-09 audit numbers (/ mobile 60) came from a loaded workstation and are not comparable. Correction 2026-12-06: the /access, /sign-in and /privacy LCP values (2120-2138 ms) came from one fast runner draw in run 47487617892. They were re-set to the median of the 5-run medians of eight green develop CI runs (47584165141, 47588506675, 47588941955, 47589943678, 47593652693, 47595168959, 47597902706, 47700766986): /access 2762, /sign-in 2688, /privacy 2687. The gate's noise margin applies on top. Other values are unchanged; LCP improvement and re-tightening are tracked as a separate lane.",
   "mode": "enforce",
   "baseline": {
     "routes": {
@@ -24,7 +24,7 @@
         "accessibility": 100,
         "bestPractices": 100,
         "tbt": 68,
-        "lcp": 2138,
+        "lcp": 2762,
         "cls": 0
       },
       "/sign-in": {
@@ -32,7 +32,7 @@
         "accessibility": 100,
         "bestPractices": 100,
         "tbt": 63,
-        "lcp": 2120,
+        "lcp": 2688,
         "cls": 0
       },
       "/privacy": {
@@ -40,7 +40,7 @@
         "accessibility": 100,
         "bestPractices": 100,
         "tbt": 55,
-        "lcp": 2122,
+        "lcp": 2687,
         "cls": 0
       }
     }
