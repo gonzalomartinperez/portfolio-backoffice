@@ -31,6 +31,7 @@ export function runtimeTracePath(path: string): string {
         "src/features/auth/adapters/store.ts",
         "src/features/auth/domain/access.ts",
         "src/server/log.ts",
+        "src/server/env.ts",
         "scripts/auth-migrate.ts",
         "package.json",
         "src/server/db/migrate.ts",
