@@ -32,6 +32,16 @@ function traces(): readonly ExecutionTrace[] {
   }).traces;
 }
 
+// Vitest Browser Mode on WebKit treats any descendant of a collapsed <details> as hidden, even
+// inside its always-rendered <summary> (only the <summary> itself passes). Assert the summary row
+// that holds the id, which is the element the user actually sees.
+async function expectTraceVisible(id: string) {
+  await expect.element(page.getByText(id)).toBeInTheDocument();
+  const summary = page.getByText(id).element().closest("summary");
+  expect(summary).not.toBeNull();
+  if (summary) await expect.element(summary).toBeVisible();
+}
+
 describe("TraceExplorer", () => {
   test("lists every sampled trace and announces the count as a status", async () => {
     await render(<TraceExplorer traces={traces()} locale="en" />);
@@ -46,7 +56,7 @@ describe("TraceExplorer", () => {
     await render(<TraceExplorer traces={traces()} locale="en" />);
     await page.getByRole("combobox", { name: "Filter by outcome" }).selectOptions("failed");
     await expect.element(page.getByRole("status")).toHaveTextContent("Matching executions: 1");
-    await expect.element(page.getByText("b2b2b2b2b2b2")).toBeVisible();
+    await expectTraceVisible("b2b2b2b2b2b2");
     await expect.element(page.getByText("a1a1a1a1a1a1")).not.toBeInTheDocument();
   });
 
@@ -54,7 +64,7 @@ describe("TraceExplorer", () => {
     await render(<TraceExplorer traces={traces()} locale="en" />);
     await page.getByRole("searchbox", { name: "Trace ID" }).fill("  C3C3 ");
     await expect.element(page.getByRole("status")).toHaveTextContent("Matching executions: 1");
-    await expect.element(page.getByText("c3c3c3c3c3c3")).toBeVisible();
+    await expectTraceVisible("c3c3c3c3c3c3");
   });
 
   test("the search box caps input at 32 characters", async () => {

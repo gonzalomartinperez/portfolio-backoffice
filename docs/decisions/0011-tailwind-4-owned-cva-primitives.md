@@ -61,7 +61,7 @@ Chosen option: 1.
   (`bg-surface-raised`, `text-fg`, `border-line-control`, `text-danger`), radii by role
   (`rounded-control`, `rounded-card`, `rounded-panel`). `inline` makes every utility read the token
   variable itself, so dark, light and the system theme switch with no rebuild.
-- Owned primitives live in `src/shared/ui`: `cn` (clsx plus tailwind-merge), `Button` and
+- Owned primitives live in `src/shared/ui`: `cn` (clsx; no tailwind-merge, see Consequences), `Button` and
   `ButtonLink` (one CVA recipe in `button-styles.ts`), `Field` (a native `<label for>` and input),
   `Dialog` (a native modal `<dialog>`), and `layout.ts` (class recipes for page, card, notice, row,
   stack, actions, list, link). No Radix, no shadcn, no generated component code.
@@ -88,15 +88,21 @@ Chosen option: 1.
 - Good: a utility can only name a token; motion, class order and new CSS Modules are linted; the
   primitives are small, owned and share one recipe with the sibling backoffice later.
 - Good: no visual change at the migrated routes (checked against the pinned Playwright image).
-- Bad: five new dependencies (`tailwindcss`, `@tailwindcss/postcss`, `class-variance-authority`,
-  `clsx`, `tailwind-merge`) plus Style Dictionary for ADR 0012; all are permissively licensed and
+- Bad: four new dependencies (`tailwindcss`, `@tailwindcss/postcss`, `class-variance-authority`,
+  `clsx`) plus Style Dictionary for ADR 0012; all are permissively licensed and
   pinned.
 - Bad: arbitrary rem values and `data-[variant]` selectors are parity scaffolding that must be
   removed in M5, and class strings are long until the primitives absorb them. No tool checks
   arbitrary values yet, and `bg-[#fff]` still compiles; only the named palette is gone.
-- Bad: a `data-[variant=...]:` colour has specificity 0,2,0 and `tailwind-merge` sees it as a
-  different modifier from a plain `bg-*`, so a caller's `className="bg-surface-raised"` does not
-  replace the variant colour. Callers change a colour by choosing a variant, not by overriding it.
+- Bad: a `data-[variant=...]:` colour has specificity 0,2,0, so a caller's
+  `className="bg-surface-raised"` does not replace the variant colour. Callers change a colour by
+  choosing a variant, not by overriding it.
+- Amended 2026-12-07: `tailwind-merge` was dropped from the chosen set. Its class-group table is
+  about 9 kB gzipped in the shared client chunk of every route (measured: 30,625 B raw, 9,464 B
+  gzip, together with CVA and clsx), more than the 3-4 kB estimated, and it pushed every route
+  over the script-byte ratchet. No call site overrides a utility of the same group, so `cn` is
+  `clsx` alone. Reintroduce a merge step only together with a call site that needs it and a
+  measured byte budget.
 - Bad: the utilities scan `src/` as plain text, so words in code and comments generate a few
   unreferenced global classes (`.table`, `.hidden`, `.fixed`). None collides with a class in use;
   because the utilities are unlayered, a future legacy class of the same name would collide.

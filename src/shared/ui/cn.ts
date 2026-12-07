@@ -1,7 +1,11 @@
 import { type ClassValue, clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
 
-/** Joins class names and lets the last Tailwind utility of a group win (`p-2` after `px-4`). */
+/**
+ * Joins class names. It deliberately does not run `tailwind-merge`: the class-group table costs
+ * about 9 kB gzipped on every route (it blew the per-route script ratchet), and no call site
+ * overrides a utility of the same group. A caller that must override a recipe utility should pick
+ * a different recipe variant instead of appending a competing class.
+ */
 export function cn(...inputs: ClassValue[]): string {
-  return twMerge(clsx(inputs));
+  return clsx(inputs);
 }
