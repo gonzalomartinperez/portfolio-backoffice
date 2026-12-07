@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { field, isRecord } from "./json.ts";
+import { field, isRecord, list } from "./json.ts";
 
-// WCAG 2.2 contrast ratchet over the CSS custom properties in src/app/style.css (PBO-M2-10).
+// WCAG 2.2 contrast ratchet over the CSS custom properties in src/design/theme.css, generated from
+// tokens/*.tokens.json (PBO-M2-10, ADR 0012).
 // The baseline lives in quality/ratchets/tokens.json; ratios may only rise. Pairs that already
 // fail WCAG are recorded with belowWcag: true and are fixed by the M5 redesign, not here.
 
@@ -139,7 +140,7 @@ export function parseTokens(css: string, theme: Theme): Map<string, string> {
   const dark = /:root\s*\{([^}]*)\}/.exec(stripped)?.[1];
   const light = /:root\[data-theme="light"\]\s*\{([^}]*)\}/.exec(stripped)?.[1];
   if (dark === undefined || light === undefined)
-    throw new Error('style.css must declare :root and :root[data-theme="light"] token blocks');
+    throw new Error('theme.css must declare :root and :root[data-theme="light"] token blocks');
   const tokens = declarations(dark);
   if (theme === "light") for (const [name, value] of declarations(light)) tokens.set(name, value);
   return tokens;
@@ -238,7 +239,7 @@ export function baselineDocument(css: string, comment: string): unknown {
   return {
     $comment: comment,
     standard: "WCAG 2.2 (1.4.3 text 4.5, 1.4.11 non-text 3)",
-    source: "src/app/style.css",
+    source: "src/design/theme.css",
     themes: { dark: measureTheme(css, "dark"), light: measureTheme(css, "light") },
   };
 }
@@ -295,6 +296,41 @@ export function motionViolations(css: string, file = "css"): string[] {
   return violations;
 }
 
+// Tailwind utilities that animate more than transform and opacity: the bare `transition` and the
+// colour, shadow and `all` shorthands. `transition-opacity`, `transition-transform` and
+// `transition-none` are the only accepted forms; `duration-*` and `ease-*` are always fine.
+const motionUtility =
+  /(?<![\w-])transition(?:-(?!opacity\b|transform\b|none\b)(?:\[[^\]]*\]|[a-z]+))?(?![\w-])/g;
+
+export function utilityMotionViolations(source: string, file = "source"): string[] {
+  return [...source.matchAll(motionUtility)].map(
+    (match) =>
+      `${file}: utility "${match[0]}" animates more than transform and opacity; use transition-opacity or transition-transform`,
+  );
+}
+
+function sourceFiles(directory: string, extension: RegExp): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) return sourceFiles(full, extension);
+    return extension.test(entry.name) ? [full] : [];
+  });
+}
+
+// CSS Modules are being replaced by Tailwind utilities and owned primitives (ADR 0011); the file
+// count may only fall (quality/ratchets/css-modules.json).
+export function cssModuleFindings(files: string[], baseline: unknown): TokenFindings {
+  const findings: TokenFindings = { failures: [], hints: [] };
+  const recorded = list(field(baseline, "files")).map(String);
+  for (const file of files)
+    if (!recorded.includes(file))
+      findings.failures.push(
+        `${file} is a new CSS Module; use utilities and the shared primitives`,
+      );
+  for (const file of recorded) if (!files.includes(file)) findings.hints.push(`${file} is gone`);
+  return findings;
+}
+
 function cssFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(directory, entry.name);
@@ -305,7 +341,7 @@ function cssFiles(directory: string): string[] {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = process.cwd();
-  const css = readFileSync(path.join(root, "src/app/style.css"), "utf8");
+  const css = readFileSync(path.join(root, "src/design/theme.css"), "utf8");
   const baselinePath = path.join(root, "quality/ratchets/tokens.json");
   const baseline: unknown = JSON.parse(readFileSync(baselinePath, "utf8"));
   const failures: string[] = [];
@@ -319,6 +355,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   for (const file of cssFiles(path.join(root, "src")))
     failures.push(...motionViolations(readFileSync(file, "utf8"), path.relative(root, file)));
+  for (const file of sourceFiles(path.join(root, "src"), /\.tsx?$/))
+    failures.push(
+      ...utilityMotionViolations(readFileSync(file, "utf8"), path.relative(root, file)),
+    );
+  const modules = cssFiles(path.join(root, "src"))
+    .map((file) => path.relative(root, file))
+    .filter((file) => file.endsWith(".module.css"));
+  const moduleFindings = cssModuleFindings(
+    modules,
+    JSON.parse(readFileSync(path.join(root, "quality/ratchets/css-modules.json"), "utf8")),
+  );
+  failures.push(...moduleFindings.failures);
+  for (const hint of moduleFindings.hints) console.log(`Hint: ${hint}. Tighten css-modules.json.`);
   for (const failure of failures) console.error(failure);
   console.log(
     `Token contrast: ${failures.length} regressions, ${known} known below-WCAG pairs (fixed in M5).`,

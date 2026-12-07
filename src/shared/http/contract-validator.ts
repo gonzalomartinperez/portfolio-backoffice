@@ -22,9 +22,11 @@ function requireEveryKey(node: unknown): unknown {
 /**
  * Compiles a committed JSON Schema into a boolean validator at start-up. The schema is never
  * mutated; defaults are not applied and unknown keywords fail compilation. The generated
- * schemas use only the draft-07 subset, so the lighter core class is enough, and
- * meta-schema validation is skipped (`contract:check` pins the schema bytes) to keep the
- * compile cost under 50 ms (measured in tests; importing Ajv itself is extra).
+ * schemas use only the draft-07 subset, which the default `Ajv` class (draft-07) supports.
+ * Meta-schema validation is skipped (`contract:check` pins the schema bytes) to cut compile
+ * cost. Compile cost is measured, not guaranteed: the roadmap target is 50 ms on an idle
+ * machine, and `contract-validators.test.ts` asserts a CPU-time budget in a fresh process, with
+ * headroom for busy runners (importing Ajv itself is extra).
  * `requireAll` must be set per contract, only when its hand validator required every key.
  */
 export function compileContract(

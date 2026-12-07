@@ -1,0 +1,125 @@
+{
+  "color": {
+    "dark": {
+      "$type": "color",
+      "surface-void": {
+        "$value": "#000"
+      },
+      "surface-base": {
+        "$value": "#0d0f14"
+      },
+      "surface-raised": {
+        "$value": "#12151b"
+      },
+      "line-subtle": {
+        "$value": "#1b2430"
+      },
+      "line-strong": {
+        "$value": "#2a3542"
+      },
+      "line-control": {
+        "$value": "#586775"
+      },
+      "text-primary": {
+        "$value": "#e8edf4"
+      },
+      "text-secondary": {
+        "$value": "#9aa6b8"
+      },
+      "text-muted": {
+        "$value": "#8a95a8"
+      },
+      "accent": {
+        "$value": "#4cd6ff"
+      },
+      "accent-wash": {
+        "$value": "rgb(76 214 255 / 12%)"
+      },
+      "accent-ink": {
+        "$value": "#001820"
+      },
+      "danger": {
+        "$value": "#ffb4b4"
+      },
+      "signal-success": {
+        "$value": "#76dfb1"
+      },
+      "signal-success-wash": {
+        "$value": "rgb(118 223 177 / 10%)"
+      },
+      "signal-warning": {
+        "$value": "#f0ce80"
+      },
+      "signal-warning-wash": {
+        "$value": "rgb(240 206 128 / 10%)"
+      },
+      "overlay-shadow": {
+        "$value": "rgb(0 0 0 / 28%)"
+      },
+      "overlay-scrim": {
+        "$value": "rgb(0 0 0 / 60%)"
+      }
+    },
+    "light": {
+      "$type": "color",
+      "surface-void": {
+        "$value": "#fafafb"
+      },
+      "surface-base": {
+        "$value": "#f1f4f8"
+      },
+      "surface-raised": {
+        "$value": "#fff"
+      },
+      "line-subtle": {
+        "$value": "#e6e9ee"
+      },
+      "line-strong": {
+        "$value": "#d5dae2"
+      },
+      "line-control": {
+        "$value": "#7f8a99"
+      },
+      "text-primary": {
+        "$value": "#0f141b"
+      },
+      "text-secondary": {
+        "$value": "#48546a"
+      },
+      "text-muted": {
+        "$value": "#5c687b"
+      },
+      "accent": {
+        "$value": "#0a6e9b"
+      },
+      "accent-wash": {
+        "$value": "rgb(10 110 155 / 10%)"
+      },
+      "accent-ink": {
+        "$value": "#fff"
+      },
+      "danger": {
+        "$value": "#9b2020"
+      },
+      "signal-success": {
+        "$value": "#176445"
+      },
+      "signal-success-wash": {
+        "$value": "rgb(23 100 69 / 8%)"
+      },
+      "signal-warning": {
+        "$value": "#805000"
+      },
+      "signal-warning-wash": {
+        "$value": "rgb(128 80 0 / 8%)"
+      },
+      "overlay-shadow": {
+        "$value": "rgb(25 35 50 / 14%)"
+      },
+      "overlay-scrim": {
+        "$value": "rgb(0 0 0 / 60%)"
+      }
+    },
+    "$description": "Identity pack Instrument (DTCG). Until PBO-M5-1 the values are the parity values of the existing dark and light palettes, so the visual baseline is unchanged; the computed Instrument blue palette replaces them then. Colours are CSS strings (rgb() with alpha for washes); Style Dictionary passes them through verbatim."
+  }
+}

@@ -1,21 +1,23 @@
 import type { ComponentProps } from "react";
-import styles from "./button.module.css";
+import { type ButtonSize, type ButtonVariant, buttonStyles } from "./button-styles.ts";
+import { cn } from "./cn.ts";
 // Owned adaptation of the portfolio's shadcn button: native button semantics only.
 export function Button({
   variant = "outline",
   size = "default",
-  className = "",
+  className,
   type = "button",
   ...props
 }: ComponentProps<"button"> & {
-  variant?: "default" | "outline" | "ghost";
-  size?: "default" | "icon";
+  variant?: ButtonVariant;
+  size?: ButtonSize;
 }) {
   return (
     <button
       type={type}
       data-slot="button"
-      className={`${styles.button} ${styles[variant]} ${size === "icon" ? styles.icon : ""} ${className}`}
+      data-variant={variant}
+      className={cn(buttonStyles({ variant, size }), className)}
       {...props}
     />
   );
