@@ -83,3 +83,11 @@
   color: var(--accent);
   text-underline-offset: 0.2em;
 }
+
+/* Wide monitors: the left-aligned 38rem card inside a 68rem column read as off-centre at 1920 px.
+   Only from 1600 px up, so the 390/768/1440 px visual baselines are unaffected. */
+@media (min-width: 1600px) {
+  .main {
+    width: min(100% - 2rem, 38rem);
+  }
+}
