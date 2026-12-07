@@ -8,7 +8,7 @@ import { parseFeedback } from "../../src/features/feedback/adapters/validate.ts"
 import { feedbackPayload } from "../fixtures/feedback.ts";
 
 const schemaDirectory = "contracts/assistant-api";
-const migrated = ["feedback", "product-analytics"];
+const migrated = ["feedback", "operations", "product-analytics"];
 
 function schemaOf(family: string): Record<string, unknown> {
   return JSON.parse(readFileSync(`${schemaDirectory}/${family}.schema.json`, "utf8"));
