@@ -41,8 +41,7 @@ No paid chart components or external dashboard scripts are loaded.
 
 [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) and `@tailwindcss/postcss` 4.3.5 (MIT)
 compile the stylesheet at build time and are development dependencies.
-[clsx](https://github.com/lukeed/clsx) 2.1.1 (MIT) and
-[class-variance-authority](https://github.com/joe-bell/cva) 0.7.1 (Apache-2.0) build class names
+[clsx](https://github.com/lukeed/clsx) 2.1.1 (MIT) builds class names
 in the owned UI primitives. [Style Dictionary](https://github.com/style-dictionary/style-dictionary)
 5.8.0 (Apache-2.0) generates the token stylesheet and is a development dependency. No component
 source, preset or icon set is copied from any of them.

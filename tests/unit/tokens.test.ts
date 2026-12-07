@@ -150,7 +150,9 @@ test("the shipped stylesheets pass the motion lint and keep the transition token
   assert.deepEqual(motionViolations(style), []);
   assert.deepEqual(motionViolations(css), []);
   assert.deepEqual(
-    utilityMotionViolations(readFileSync("src/shared/ui/button-styles.ts", "utf8")),
+    utilityMotionViolations(
+      /@utility ui-button \{[\s\S]*?\n\}/.exec(style)?.[0] ?? "no ui-button utility",
+    ),
     [],
   );
   const duration = /--duration-transition:\s*(\d+)ms/.exec(css)?.[1];

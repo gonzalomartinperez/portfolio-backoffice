@@ -17,7 +17,7 @@ export function Button({
       type={type}
       data-slot="button"
       data-variant={variant}
-      className={cn(buttonStyles({ variant, size }), className)}
+      className={cn(buttonStyles(size), className)}
       {...props}
     />
   );

@@ -62,7 +62,7 @@ Chosen option: 1.
   (`rounded-control`, `rounded-card`, `rounded-panel`). `inline` makes every utility read the token
   variable itself, so dark, light and the system theme switch with no rebuild.
 - Owned primitives live in `src/shared/ui`: `cn` (clsx; no tailwind-merge, see Consequences), `Button` and
-  `ButtonLink` (one CVA recipe in `button-styles.ts`), `Field` (a native `<label for>` and input),
+  `ButtonLink` (one recipe: the `ui-button` utilities in `style.css`, selected by `button-styles.ts`), `Field` (a native `<label for>` and input),
   `Dialog` (a native modal `<dialog>`), and `layout.ts` (class recipes for page, card, notice, row,
   stack, actions, list, link). No Radix, no shadcn, no generated component code.
 - Variant colours are written as `data-[variant=...]:` utilities. They carry one more attribute of
@@ -88,8 +88,7 @@ Chosen option: 1.
 - Good: a utility can only name a token; motion, class order and new CSS Modules are linted; the
   primitives are small, owned and share one recipe with the sibling backoffice later.
 - Good: no visual change at the migrated routes (checked against the pinned Playwright image).
-- Bad: four new dependencies (`tailwindcss`, `@tailwindcss/postcss`, `class-variance-authority`,
-  `clsx`) plus Style Dictionary for ADR 0012; all are permissively licensed and
+- Bad: four new dependencies (`tailwindcss`, `@tailwindcss/postcss`, `clsx`; `class-variance-authority` was dropped, see the amendment below) plus Style Dictionary for ADR 0012; all are permissively licensed and
   pinned.
 - Bad: arbitrary rem values and `data-[variant]` selectors are parity scaffolding that must be
   removed in M5, and class strings are long until the primitives absorb them. No tool checks
@@ -103,23 +102,32 @@ Chosen option: 1.
   over the script-byte ratchet. No call site overrides a utility of the same group, so `cn` is
   `clsx` alone. Reintroduce a merge step only together with a call site that needs it and a
   measured byte budget.
+- Amended 2026-12-07 (second pass): `class-variance-authority` was dropped as well, and the button
+  recipe moved out of JavaScript. The long class lists are now two `@utility` blocks in
+  `src/app/style.css` (`ui-button`, `ui-button-icon`, compiled with `@apply`, same utilities and the
+  same `data-[variant=...]` specificity), and `button-styles.ts` only returns the class names. This
+  removed the recipe strings that webpack duplicated into every route's entry chunk and about 0.4 to
+  1.0 kB gzip per route (measured script bytes: / 158,018 to 156,841; /access 154,903 to 153,731).
+  The root error boundary renders plain elements with the same classes so it no longer pulls the
+  Button modules into the chunk every route loads. CVA stays an option for a future component with
+  several independent variant axes; until then a typed lookup is enough.
 - Bad: the utilities scan `src/` as plain text, so words in code and comments generate a few
   unreferenced global classes (`.table`, `.hidden`, `.fixed`). None collides with a class in use;
   because the utilities are unlayered, a future legacy class of the same name would collide.
 - Bad: while unlayered utilities and unlayered legacy CSS coexist, a legacy element rule can
   still beat a utility. The rule of thumb until M5 is: a new style goes in a primitive, never in
   `style.css`.
-- Not done: Preflight, the density and shell tokens, a fluid type scale and the CVA `Select`,
+- Not done: Preflight, the density and shell tokens, a fluid type scale and the `Select`,
   `Table` and `Tabs` primitives (M5).
 
 ## Confirmation
 
 - `tests/component/button.test.tsx` (Chromium and WebKit): variants, the 44 px target, focus
-  indicator, keyboard activation and class merging on the CVA button, including the default
+  indicator, keyboard activation and class merging on the button, including the default
   variant inside an `.operations-shell` ancestor, where the legacy element rules must not win.
 - `tests/unit/tokens.test.ts`: the utility motion lint accepts opacity and transform and rejects
-  the broad shorthands, the CSS Module ratchet rejects a new module, and the shipped sheets and
-  `button-styles.ts` pass the motion lint.
+  the broad shorthands, the CSS Module ratchet rejects a new module, and the shipped sheets,
+  including the `ui-button` utilities in `style.css`, pass the motion lint.
 - `npm run lint`: `useTailwindSortedClasses` and the Tailwind-aware CSS parser.
 - `npm run build` (webpack): the PostCSS plugin compiles the sheet, and `tests/component` loads the
   same sheet through Vite and PostCSS; `tests/browser/visual.spec.ts`

@@ -23,7 +23,7 @@ an explicit light/dark value. Account and operational dictionaries contain compl
 US English and neutral Latin American Spanish sentences with typed keys/interpolation.
 No credentials or transcripts are stored in browser preferences.
 
-Owned primitives in `shared/ui` use native semantics: `Button` and `ButtonLink` (one CVA recipe with
+Owned primitives in `shared/ui` use native semantics: `Button` and `ButtonLink` (one recipe, the `ui-button` utilities in `style.css` per the ADR 0011 amendment, with
 default/outline/ghost variants, 44px targets, visible focus and truthful disabled/loading states),
 `Field` (a native label and input), `Dialog` (a native modal dialog) and the `layout` class recipes,
 composed with `cn` (clsx). Tailwind 4 is imported without Preflight and no Radix,
