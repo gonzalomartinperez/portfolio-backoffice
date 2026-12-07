@@ -7,7 +7,7 @@
   },
   "complexity": {
     "threshold": 10,
-    "count": 11,
+    "count": 8,
     "locations": [
       {
         "file": "scripts/check-boundaries.ts",
@@ -43,21 +43,6 @@
         "file": "scripts/check-boundaries.ts",
         "line": 456,
         "complexity": 16
-      },
-      {
-        "file": "scripts/diff-coverage.ts",
-        "line": 28,
-        "complexity": 12
-      },
-      {
-        "file": "scripts/diff-coverage.ts",
-        "line": 48,
-        "complexity": 19
-      },
-      {
-        "file": "scripts/diff-coverage.ts",
-        "line": 69,
-        "complexity": 19
       },
       {
         "file": "scripts/prepare-runtime.ts",
