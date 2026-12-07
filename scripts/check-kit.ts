@@ -83,24 +83,31 @@ export function lockErrors(
   local: (file: string) => Buffer | null,
   upstream?: (source: string) => Buffer | null,
 ): string[] {
-  const errors: string[] = [];
   const seen = new Set<string>();
-  for (const entry of lock.files) {
-    const bad = kitPathError(entry.path);
-    if (bad) errors.push(bad);
-    if (seen.has(entry.path)) errors.push(`${entry.path}: listed twice`);
+  return lock.files.flatMap((entry) => {
+    const duplicate = seen.has(entry.path) ? [`${entry.path}: listed twice`] : [];
     seen.add(entry.path);
-    if (bad) continue;
-    const copy = local(entry.path);
-    if (copy === null) errors.push(`${entry.path}: listed in the lock but missing`);
-    else if (sha256(copy) !== entry.sha256)
-      errors.push(`${entry.path}: differs from the lock (edited locally or the lock is stale)`);
-    if (!upstream) continue;
-    const source = upstream(entry.source);
-    if (source === null) errors.push(`${entry.source}: missing in the kit checkout`);
-    else if (sha256(source) !== entry.sha256)
-      errors.push(`${entry.source}: kit changed since the lock; run --sync`);
-  }
+    return [...duplicate, ...entryErrors(entry, local, upstream)];
+  });
+}
+
+/** Drift of one lock entry: its path, the local copy and (optionally) the kit's file. */
+function entryErrors(
+  entry: KitFile,
+  local: (file: string) => Buffer | null,
+  upstream?: (source: string) => Buffer | null,
+): string[] {
+  const bad = kitPathError(entry.path);
+  if (bad) return [bad];
+  const errors: string[] = [];
+  const copy = local(entry.path);
+  if (copy === null) errors.push(`${entry.path}: listed in the lock but missing`);
+  else if (sha256(copy) !== entry.sha256)
+    errors.push(`${entry.path}: differs from the lock (edited locally or the lock is stale)`);
+  const source = upstream?.(entry.source);
+  if (source === null) errors.push(`${entry.source}: missing in the kit checkout`);
+  else if (source !== undefined && sha256(source) !== entry.sha256)
+    errors.push(`${entry.source}: kit changed since the lock; run --sync`);
   return errors;
 }
 
@@ -170,6 +177,23 @@ function writeAdopted(cwd: string) {
   );
 }
 
+type PlanContext = { kitDirectory: string; cwd: string; owned: Set<string>; force: boolean };
+
+/** Validates one manifest entry against the kit and the repository and reads its bytes. */
+function planEntry(entry: unknown, context: PlanContext) {
+  const { kitDirectory, cwd, owned, force } = context;
+  const source = text(field(entry, "source"));
+  const target = text(field(entry, "path"));
+  const bad = kitPathError(target) ?? sourcePathError(source);
+  if (bad) throw new Error(bad);
+  const data = readRegular(kitDirectory, source);
+  if (data === null) throw new Error(`${source}: missing in the kit checkout`);
+  if (crossesSymlink(cwd, target)) throw new Error(`${target}: must not be or cross a symlink`);
+  if (existsSync(path.join(cwd, target)) && !owned.has(target) && !force)
+    throw new Error(`${target}: exists and is not a kit file yet; pass --force to replace it`);
+  return { path: target, source, sha256: sha256(data), data };
+}
+
 /**
  * Copies the manifest's files into `cwd`, prunes copies the previous lock listed and the manifest
  * no longer does, and returns the new lock. Everything is validated before the first write.
@@ -189,18 +213,10 @@ export function sync(kitDirectory: string, commit: string, cwd: string, force = 
   const owned = new Set(previous?.files.map((entry) => entry.path));
   const seen = new Set<string>();
   const files = list(field(manifest, "files")).map((entry) => {
-    const source = text(field(entry, "source"));
-    const target = text(field(entry, "path"));
-    const bad = kitPathError(target) ?? sourcePathError(source);
-    if (bad) throw new Error(bad);
-    if (seen.has(target)) throw new Error(`${target}: listed twice`);
-    seen.add(target);
-    const data = readRegular(kitDirectory, source);
-    if (data === null) throw new Error(`${source}: missing in the kit checkout`);
-    if (crossesSymlink(cwd, target)) throw new Error(`${target}: must not be or cross a symlink`);
-    if (existsSync(path.join(cwd, target)) && !owned.has(target) && !force)
-      throw new Error(`${target}: exists and is not a kit file yet; pass --force to replace it`);
-    return { path: target, source, sha256: sha256(data), data };
+    const planned = planEntry(entry, { kitDirectory, cwd, owned, force });
+    if (seen.has(planned.path)) throw new Error(`${planned.path}: listed twice`);
+    seen.add(planned.path);
+    return planned;
   });
   const lock = {
     kit: { repository: "gonzalomartinperez/engineering-standards", path: "design-kit", commit },
@@ -229,29 +245,31 @@ function option(args: string[], name: string): string | undefined {
   return value;
 }
 
+/** Outcome when there is no lock: fine only while the kit is not adopted and not required. */
+function withoutLock(args: string[], adopted: boolean): number {
+  if (option(args, "--source")) throw new Error("--source needs a lock to compare with");
+  if (adopted || args.includes("--require")) {
+    console.error(
+      adopted
+        ? `${ADOPTION_FILE} says the kit is adopted but ${LOCK_FILE} is missing`
+        : `No ${LOCK_FILE}`,
+    );
+    return 1;
+  }
+  console.log(`No ${LOCK_FILE}: the design kit is not adopted (ADR 0012).`);
+  return 0;
+}
+
 function verify(args: string[], cwd: string): number {
   const lockPath = path.join(cwd, LOCK_FILE);
   const adopted = readAdopted(cwd);
-  const hasLock = existsSync(lockPath);
-  const source = option(args, "--source");
-  if (!hasLock) {
-    if (source) throw new Error("--source needs a lock to compare with");
-    if (adopted || args.includes("--require")) {
-      console.error(
-        adopted
-          ? `${ADOPTION_FILE} says the kit is adopted but ${LOCK_FILE} is missing`
-          : `No ${LOCK_FILE}`,
-      );
-      return 1;
-    }
-    console.log(`No ${LOCK_FILE}: the design kit is not adopted (ADR 0012).`);
-    return 0;
-  }
+  if (!existsSync(lockPath)) return withoutLock(args, adopted);
   if (!adopted) {
     console.error(`${LOCK_FILE} exists but ${ADOPTION_FILE} does not say adopted: true`);
     return 1;
   }
   const lock = parseLock(JSON.parse(readFileSync(lockPath, "utf8")));
+  const source = option(args, "--source");
   const errors = lockErrors(
     lock,
     readOrNull(cwd),
