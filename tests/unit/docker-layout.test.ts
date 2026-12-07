@@ -91,8 +91,8 @@ test("each context fails closed for private, unrelated and secret-shaped inputs"
     "package-lock.json",
     "src/app/page.tsx",
     "scripts/auth-migrate.ts",
-    "migrations/001-access.sql",
-    "migrations/002-audit.sql",
+    "migrations/0001_access.sql",
+    "migrations/0002_audit.sql",
   ]) {
     assert.ok(admitted(file, appPolicy), file);
   }

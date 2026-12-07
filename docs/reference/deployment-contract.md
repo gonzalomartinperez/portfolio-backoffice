@@ -89,9 +89,12 @@ See [authentication](../explanation/authentication.md) for admission, invitation
 
 Run the tested image with `node scripts/auth-migrate.ts` before admitting traffic.
 It applies the official Better Auth migrations and the repository IAM SQL
-(`migrations/001-access.sql`, then `migrations/002-audit.sql`). Use a dedicated
+(`migrations/0001_access.sql`, then `migrations/0002_audit.sql`) through the ledgered runner of
+[ADR 0016](../decisions/0016-versioned-migrations.md): applied files are recorded in
+`schema_migrations` and skipped, an edited applied file stops the run, and a database created
+before the ledger is adopted on the first run (the files are idempotent). Use a dedicated
 PostgreSQL connection, backup first and serialize migration execution in vps-ops. The
-first migration is initial schema creation and `002-audit.sql` extends the audit table
+first migration is initial schema creation and `0002_audit.sql` extends the audit table
 (new columns, nullable actor, append-only trigger; it is idempotent); multi-version migration/rollback compatibility
 has not been validated. Image rollback does not reverse database migrations. Do not run
 fixture-session or integration reset tools against production.
@@ -292,9 +295,9 @@ named tables (including the database-backed `rateLimit`), `SELECT, INSERT` only 
 it has no owner membership, DDL, TEMP or cross-database CONNECT. It cannot migrate.
 Do not grant all tables or use the provisioning identity to run the web server.
 The shared PostgreSQL needs the updated `runtime-grants.sql` applied by the cluster owner
-(vps-ops) together with migration `002-audit.sql`: the file revokes the former
+(vps-ops) together with migration `0002_audit.sql`: the file revokes the former
 `UPDATE, DELETE` on the audit table, so re-applying it on an existing database narrows the
-grant. Until it is applied the previous grants remain, and the trigger from `002-audit.sql`
+grant. Until it is applied the previous grants remain, and the trigger from `0002_audit.sql`
 still rejects row rewrites.
 
 A local dual-application proof ran the existing fake-OAuth membership/revocation
