@@ -126,7 +126,8 @@ beforeEach(() => {
 
 test("data handed to client islands holds only allowlisted keys and no secret", async () => {
   vi.stubGlobal("fetch", upstream());
-  const { loadFeedback, loadOperations } = await import("../../src/server/operations.ts");
+  const { loadOperations } = await import("../../src/server/operations.ts");
+  const { loadFeedback } = await import("../../src/server/feedback.ts");
   const { loadAnalyticsView, loadProductAnalytics, loadProductReport } = await import(
     "../../src/server/analytics.ts"
   );

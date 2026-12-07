@@ -2,7 +2,7 @@ import "server-only";
 import type { Access } from "../../features/auth/domain/access.ts";
 import { allows } from "../../features/auth/domain/permissions.ts";
 import { loadProductAnalytics } from "../analytics.ts";
-import { loadFeedback, loadGrafanaDestination, loadOperations } from "../operations.ts";
+import { loadGrafanaDestination, loadOperations } from "../operations.ts";
 import { authorize } from "./authorize.ts";
 
 /** The operations overview: the snapshot and the Grafana link, for any member. */
@@ -25,10 +25,4 @@ export function loadOperationsFor(access: Access) {
 export async function loadOverviewProduct() {
   await authorize("analytics:read");
   return loadProductAnalytics();
-}
-
-/** The overview's assistant-feedback section, streamed apart from the snapshot. */
-export async function loadOverviewFeedback() {
-  await authorize("operations:read");
-  return loadFeedback();
 }

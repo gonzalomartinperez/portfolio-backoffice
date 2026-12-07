@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import { ProductOverview } from "../../features/analytics/presentation/overview";
+import { FeedbackOverview } from "../../features/feedback/presentation/feedback";
 import { Dashboard } from "../../features/operations/presentation/dashboard";
-import { FeedbackOverview } from "../../features/operations/presentation/feedback";
 import { getAuthLocale, getThemePreference } from "../../server/auth/session";
-import { loadOverview, loadOverviewFeedback, loadOverviewProduct } from "../../server/dal/overview";
+import { loadFeedback } from "../../server/dal/feedback";
+import { loadOverview, loadOverviewProduct } from "../../server/dal/overview";
 import { requireSession } from "../../server/dal/session";
 import { environment } from "../../server/env.ts";
 import { SectionSkeleton } from "../../shared/ui/route-states";
@@ -18,7 +19,7 @@ async function ProductSection({ locale }: { locale: Locale }) {
 }
 
 async function FeedbackSection({ locale }: { locale: Locale }) {
-  return <FeedbackOverview result={await loadOverviewFeedback()} locale={locale} />;
+  return <FeedbackOverview result={await loadFeedback()} locale={locale} />;
 }
 
 export default async function Page({

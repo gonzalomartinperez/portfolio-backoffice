@@ -83,7 +83,9 @@ export function fakeAuthRuntime() {
       async list() {
         if (authState.poolError) throw authState.poolError;
         return {
-          members: [{ id: "user-1", email: "owner@example.test", role: "owner", revoked_at: null }],
+          members: [
+            { id: "user-1", email: "owner@example.test", role: "owner" as const, revokedAt: null },
+          ],
           invitations: [],
         };
       },

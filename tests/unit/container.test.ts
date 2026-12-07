@@ -17,7 +17,7 @@ test("feedback and product reads stay disabled unless their own flag is on", asy
   const fetchSpy = vi.fn(async () => Response.json({}));
   vi.stubGlobal("fetch", fetchSpy);
   const container = createContainer(closed);
-  assert.equal((await container.operations.readFeedback()).kind, "disabled");
+  assert.equal((await container.feedback.read()).kind, "disabled");
   assert.equal((await container.analytics.read()).kind, "disabled");
   assert.equal(fetchSpy.mock.calls.length, 0);
   const feedbackOnly = createContainer(

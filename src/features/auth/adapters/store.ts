@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import type { AccessDirectoryPort } from "../application/list-access.ts";
 import type { AccessManagementPort } from "../application/manage-access.ts";
 import type { Access, AccessUser, RevocationKind } from "../domain/access.ts";
 import type { AuditTrail } from "./audit.ts";
@@ -251,8 +252,22 @@ export function createAccessStore(pool: Pool, ownerEmail: string, audit: AuditTr
           "SELECT id,email,expires_at,consumed_at,revoked_at FROM backoffice_invitation ORDER BY created_at DESC LIMIT 100",
         ),
       ]);
-      return { members: members.rows, invitations: invitations.rows };
+      return {
+        members: members.rows.map((row) => ({
+          id: row.id,
+          email: row.email,
+          role: row.role === "owner" ? ("owner" as const) : ("viewer" as const),
+          revokedAt: row.revoked_at,
+        })),
+        invitations: invitations.rows.map((row) => ({
+          id: row.id,
+          email: row.email,
+          expiresAt: row.expires_at,
+          consumedAt: row.consumed_at,
+          revokedAt: row.revoked_at,
+        })),
+      };
     },
   };
-  return store satisfies AccessManagementPort;
+  return store satisfies AccessManagementPort & AccessDirectoryPort;
 }

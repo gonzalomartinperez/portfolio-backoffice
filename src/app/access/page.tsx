@@ -22,7 +22,7 @@ export default async function AccessPage({
   const copy = authCopy[locale];
   await authorize("access:read");
   const data = await listAccess();
-  if (data.kind === "unavailable")
+  if (data.kind !== "available")
     return (
       <main id="main" tabIndex={-1} lang={languageTag(locale)} className={page()}>
         <h1>{copy.access}</h1>
@@ -49,9 +49,9 @@ export default async function AccessPage({
             <li className={row()} key={member.id}>
               <span>
                 {member.email} · {member.role === "owner" ? copy.owner : copy.viewer}
-                {member.revoked_at ? ` · ${copy.revoked}` : ""}
+                {member.revokedAt ? ` · ${copy.revoked}` : ""}
               </span>
-              {!member.revoked_at && member.role === "viewer" && (
+              {!member.revokedAt && member.role === "viewer" && (
                 <RevokeControl
                   id={member.id}
                   kind="member"
@@ -84,12 +84,6 @@ export default async function AccessPage({
 type AuthCopy = (typeof authCopy)[AuthLocale];
 type AccessData = Extract<AccessListing, { kind: "available" }>;
 
-function invitationStatus(invite: AccessData["invitations"][number], copy: AuthCopy): string {
-  if (invite.consumed_at) return copy.used;
-  if (invite.revoked_at) return copy.revoked;
-  return invite.expires_at.getTime() < Date.now() ? copy.expired : copy.pending;
-}
-
 function InvitationRow({
   invite,
   copy,
@@ -99,14 +93,12 @@ function InvitationRow({
   copy: AuthCopy;
   locale: AuthLocale;
 }) {
-  const revocable =
-    !invite.consumed_at && !invite.revoked_at && invite.expires_at.getTime() >= Date.now();
   return (
     <li className={row()}>
       <span>
-        {invite.email} · {invitationStatus(invite, copy)}
+        {invite.email} · {copy[invite.status]}
       </span>
-      {revocable && (
+      {invite.status === "pending" && (
         <RevokeControl id={invite.id} kind="invitation" subject={invite.email} locale={locale} />
       )}
     </li>
