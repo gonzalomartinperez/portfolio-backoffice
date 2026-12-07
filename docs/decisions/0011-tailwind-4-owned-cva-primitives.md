@@ -73,8 +73,9 @@ Chosen option: 1.
   size are written as arbitrary values in the primitives, copied from the module they replace, so
   pixels do not move. The M5 pass moves them onto the scale. Guard G10 (`scripts/check-arbitrary-values.ts`,
   in `npm run quality:static`) fails any arbitrary length not listed in
-  `quality/ratchets/arbitrary-values.json` (file, exact value, reason) and any list entry that no
-  longer matches, so the list only shrinks; a colour literal in brackets is never allowlisted.
+  `quality/ratchets/arbitrary-values.json` (file, exact value, occurrence count, reason), more or
+  fewer occurrences than the count, and any entry that matches nothing, so the list only shrinks. A
+  colour in brackets (hex, function or CSS name) and an arbitrary property are never allowlisted.
 - Migrated now: the sign-in page, the privacy page, the access page and its invitation form,
   revoke dialog and account-linking section (`auth.module.css` is deleted) and the Button
   (`button.module.css` is deleted). The three remaining modules (analytics metrics and report,
