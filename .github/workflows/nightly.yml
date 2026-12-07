@@ -14,6 +14,7 @@ on:
     paths:
       - .github/workflows/nightly.yml
       - scripts/scorecard/**
+      - scripts/ci-duration.ts
       - scripts/flaky-report.ts
       - scripts/contract-consumer.ts
       - tests/quarantine.json
@@ -185,6 +186,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      # Read-only: workflow runs and artifacts of this commit (provenance), PR run timings.
+      actions: read
     steps:
       - name: Harden the runner (audit)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -209,11 +212,37 @@ jobs:
         with:
           name: flaky-report
           path: flake-reports
+      # Mutation, bundle and Lighthouse artifacts are produced by other workflows. Each one is
+      # taken only from a successful run on this exact commit and tied to it through the run's own
+      # head_sha (scripts/scorecard/provenance.ts); a commit with no such run leaves a named gap.
+      - name: Collect same-commit evidence artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: node scripts/scorecard/provenance.ts --repo "$REPOSITORY" --commit "$GITHUB_SHA" --dir scorecard-inputs >> "$GITHUB_STEP_SUMMARY"
+      # Wall-clock p50 and p95 of recent pull-request runs against the budgets (PBO-M5). A failed
+      # read leaves the D4 reading as a named gap; it does not fail the scorecard.
+      - name: Measure CI duration
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if ! node scripts/ci-duration.ts --repo "$REPOSITORY" --out ci-duration.json >> "$GITHUB_STEP_SUMMARY"; then
+            echo "::warning::CI duration could not be read; D4 keeps a named gap"
+          fi
       - name: Aggregate the scorecard
         run: |
-          args=(--coverage coverage/coverage-summary.json)
+          args=(--coverage coverage/coverage-summary.json --provenance scorecard-inputs/provenance.json)
           if [[ -f flake-reports/flaky-report.json ]]; then
             args+=(--flaky flake-reports/flaky-report.json)
+          fi
+          for artifact in mutation bundle lighthouse; do
+            if [[ -f "scorecard-inputs/$artifact.json" ]]; then
+              args+=("--$artifact" "scorecard-inputs/$artifact.json")
+            fi
+          done
+          if [[ -f ci-duration.json ]]; then
+            args+=(--ci-duration ci-duration.json)
           fi
           node scripts/scorecard/run.ts "${args[@]}" --commit "$GITHUB_SHA" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Retain the scorecard
