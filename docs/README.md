@@ -42,6 +42,8 @@
 - [0008 Vitest test runner](decisions/0008-vitest-test-runner.md)
 - [0009 Composition root, typed environment and guards G1 and G2](decisions/0009-composition-root-typed-environment-guards.md)
 - [0010 Contract validation with Ajv](decisions/0010-contract-validation-ajv.md)
+- [0015 CSP nonce, HSTS, theme cookie and invitation token transport](decisions/0015-csp-nonce-hsts-theme-cookie-invitation-token.md)
+- [0016 Versioned, ledgered, forward-only migrations](decisions/0016-versioned-migrations.md)
 
 ## Evidence
 

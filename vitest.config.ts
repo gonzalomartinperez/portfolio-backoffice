@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
@@ -15,7 +16,15 @@ const ratchet = JSON.parse(
 // Coverage is measured on `src/` only and reported apart for `scripts/`
 // (`npm run test:coverage:scripts`); the floors live in quality/ratchets/coverage.json and may
 // only tighten.
+// A linked worktree may symlink node_modules to another checkout. Vite then serves the browser
+// coverage client (`@vitest/coverage-v8/browser`) from outside the workspace root and refuses it,
+// so every V8 number collapses to 0 %. Allow the resolved directory next to the repository root.
+const modules = fileURLToPath(new URL("./node_modules", import.meta.url));
+const fsAllow = [fileURLToPath(new URL(".", import.meta.url))];
+if (existsSync(modules)) fsAllow.push(realpathSync(modules));
+
 export default defineConfig({
+  server: { fs: { allow: fsAllow } },
   test: {
     // Same assertion library as before the port (node:assert); no globals, explicit imports.
     globals: false,
@@ -48,6 +57,9 @@ export default defineConfig({
       },
       {
         extends: true,
+        // Pre-bundle what the components pull in lazily. Otherwise Vite discovers it mid-run,
+        // reloads the page and Vitest warns that a test may have run twice.
+        optimizeDeps: { include: ["next/font/local", "next/server"] },
         test: {
           name: "component",
           include: ["tests/component/**/*.test.tsx"],
