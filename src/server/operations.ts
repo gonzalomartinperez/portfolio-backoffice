@@ -4,24 +4,27 @@ import { validateGrafanaDestination } from "../features/operations/adapters/graf
 import { createOperationsHttp } from "../features/operations/adapters/http";
 import { readOperations } from "../features/operations/application/read";
 import { readFeedback } from "../features/operations/application/read-feedback";
+import { environment } from "./env.ts";
 export function loadGrafanaDestination() {
-  return validateGrafanaDestination(process.env.OPERATIONS_GRAFANA_URL);
+  return validateGrafanaDestination(environment().operations.grafanaUrl);
 }
 export function loadOperations() {
+  const { operations } = environment();
   return readOperations(
     createOperationsHttp({
-      origin: process.env.OPERATIONS_API_ORIGIN,
-      token: process.env.OPERATIONS_READ_TOKEN,
+      origin: operations.apiOrigin,
+      token: operations.readToken,
     }),
   );
 }
 
 export function loadFeedback() {
+  const { operations } = environment();
   return readFeedback(
     createFeedbackHttp({
-      enabled: process.env.FEEDBACK_OVERVIEW_ENABLED === "true",
-      origin: process.env.OPERATIONS_API_ORIGIN,
-      token: process.env.OPERATIONS_READ_TOKEN,
+      enabled: operations.feedbackOverviewEnabled,
+      origin: operations.apiOrigin,
+      token: operations.readToken,
     }),
   );
 }

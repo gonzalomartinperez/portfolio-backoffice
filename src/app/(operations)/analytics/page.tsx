@@ -7,6 +7,7 @@ import { ReportFilters } from "../../../features/analytics/presentation/report-f
 import { Preferences } from "../../../features/operations/presentation/preferences";
 import { loadAnalyticsView } from "../../../server/analytics";
 import { getAuthLocale, getThemePreference, requireAccess } from "../../../server/auth/session";
+import { environment } from "../../../server/env.ts";
 import { ButtonLink } from "../../../shared/ui/button-link";
 import { languageTag } from "../../../shared/ui/intl.ts";
 
@@ -131,9 +132,7 @@ export default async function Page({
           <Preferences locale={locale} theme={await getThemePreference()} />
         </nav>
       </header>
-      {process.env.OPERATIONS_SOURCE_MODE === "fixture" && (
-        <p className="operational-notice">{t.fixture}</p>
-      )}
+      {environment().operations.fixtureMode && <p className="operational-notice">{t.fixture}</p>}
       <ViewNavigation view={view} locale={locale} reportText={reportText} />
       <p>{legacy ? t.scope : reportText.scope}</p>
       <ViewBody view={view} locale={locale} t={t} reportText={reportText} />
