@@ -22,6 +22,9 @@ const clientIslands: Record<string, Record<string, string[] | null>> = {
   "src/app/error.tsx": { RouteError: ["retry"] },
   "src/app/global-error.tsx": { GlobalError: ["retry"] },
   "src/features/analytics/presentation/metrics.tsx": { ProductMetrics: ["snapshot", "locale"] },
+  "src/features/analytics/presentation/lazy-report-chart.tsx": {
+    LazyDailyViewsChart: ["days", "locale"],
+  },
   "src/features/analytics/presentation/report-chart.tsx": { DailyViewsChart: ["days", "locale"] },
   "src/features/analytics/presentation/report-filters.tsx": {
     ReportFilters: ["selection", "locale"],
