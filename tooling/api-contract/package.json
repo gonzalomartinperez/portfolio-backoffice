@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=26 <27"
   },
   "scripts": {
     "generate": "openapi-typescript ../../contracts/assistant-api/operations.openapi.json -o ../../contracts/assistant-api/operations.types.d.ts && openapi-typescript ../../contracts/assistant-api/product-analytics.openapi.json -o ../../contracts/assistant-api/product-analytics.types.d.ts && openapi-typescript ../../contracts/assistant-api/feedback.openapi.json -o ../../contracts/assistant-api/feedback.types.d.ts && openapi-typescript ../../contracts/assistant-api/product-analytics-v2.openapi.json -o ../../contracts/assistant-api/product-analytics-v2.types.d.ts"

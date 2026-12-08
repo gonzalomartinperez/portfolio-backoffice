@@ -62,6 +62,7 @@ Updated on each task merge (the same PR that sets the roadmap row to `done (PR #
 | PBO-M3-10 | `chore/m3-contracts-snapshot` | #156 | merged (`7194848`) | contracts snapshot under `contracts/assistant-api` with a SHA-256 manifest |
 | PBO-M3-11 | none yet | none | todo | API ticket for the historical operations contract (PBO-D17); not opened |
 | PBO-M3-12 | `chore/pbo-m3-12-ratchets` | #172 | open | ratchet rebaseline and absolute 170 KB gate; conflicting with `develop`, needs a rebase |
+| PBO-M4-8 | `chore/m4-node26` | #167 | open | Node 26 flip: `.nvmrc` 26.13.1, `engines` `>=26 <27`, Dockerfile builder and distroless runtime on Node 26 (digests), `@types/node` 26.6.11, informational `node-next` job removed. Eligibility: the lane was green on all 29 `develop` CI runs from 2026-11-14 to 2026-12-05 (21 days, window was 14) |
 
 ## Scorecard snapshot (rubrics v2; P and R from the first independent evaluator run, D still planner estimates until the nightly scorecard covers them)
 

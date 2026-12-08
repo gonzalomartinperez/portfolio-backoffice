@@ -21,7 +21,7 @@ docker run --rm --read-only --tmpfs /tmp \
   --security-opt no-new-privileges -p 127.0.0.1:3108:3000 portfolio-assistant-web:rc
 ```
 
-The pinned Node 24 Debian slim multi-stage image builds Next standalone with the frozen
+The pinned Node 26 Debian slim multi-stage image builds Next standalone with the frozen
 lockfile, then copies only traced runtime files, `.next/static` and `public`. UID/GID
 1000 runs `node server.js`; exec-form termination reaches Node. Port 3000 and `/` are the
 health contract. Docker checks every 30s (5s timeout, 20s start period, three failures).
@@ -62,7 +62,7 @@ sessions, conversations, mutations or SSE in the proxy/CDN. Do not apply static-
 rules to `/api/`. Sensitive bodies/cookies must not enter access logs or failure artifacts.
 
 ```sh
-# Docker, Git and Node 24; no API keys. Dedicated project and only loopback port 3001.
+# Docker, Git and Node 26; no API keys. Dedicated project and only loopback port 3001.
 bash scripts/integration-up.sh
 npx playwright install --with-deps chromium
 npx playwright test --config playwright.live.config.ts
