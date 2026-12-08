@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import pg from "pg";
 import { afterAll, test } from "vitest";
-import { actorHash } from "../../src/features/auth/adapters/audit.ts";
+import { actorHash } from "../../src/features/audit/adapters/actor-hash.ts";
 import {
   inviteViewer,
   revokeViewerAccess,

@@ -1,5 +1,5 @@
+import { compileContract } from "#shared/http/contract-validator.ts";
 import schema from "../../../../contracts/assistant-api/feedback.schema.json" with { type: "json" };
-import { compileContract } from "../../../shared/http/contract-validator.ts";
 import type { FeedbackSnapshot } from "../domain/feedback.ts";
 
 const conforms = compileContract(schema, { requireAll: true });

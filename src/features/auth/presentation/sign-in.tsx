@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import { Button } from "../../../shared/ui/button.tsx";
-import { actions, card, errorText, link, stack } from "../../../shared/ui/layout.ts";
+import { Button } from "#shared/ui/button.tsx";
+import { actions, card, errorText, link, stack } from "#shared/ui/layout.ts";
 import type { BrowserSessionPort } from "../application/browser-session.ts";
 import { type AuthLocale, authCopy } from "./copy.ts";
 export function SignIn({

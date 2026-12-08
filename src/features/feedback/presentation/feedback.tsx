@@ -1,5 +1,5 @@
-import { unavailable } from "../../../shared/metric/metric.ts";
-import { dateTimeFormat, numberFormat } from "../../../shared/ui/intl.ts";
+import { unavailable } from "#shared/metric/metric.ts";
+import { dateTimeFormat, numberFormat } from "#shared/ui/intl.ts";
 import { type FeedbackRead, helpfulShare } from "../domain/feedback.ts";
 
 const en = {

@@ -40,6 +40,8 @@ test("migration trace admits only the relocated CLI factory closure", () => {
     "src/server/auth/config.ts",
     "src/server/auth/runtime.ts",
     "src/features/auth/adapters/store.ts",
+    "src/features/auth/adapters/pg/membership-store.ts",
+    "src/features/audit/adapters/pg-audit-trail.ts",
     "src/features/auth/domain/access.ts",
   ])
     assert.equal(runtimeTracePath(path), path);

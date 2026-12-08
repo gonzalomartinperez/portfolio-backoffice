@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { test } from "vitest";
-import type { AuditTrail } from "../../src/features/auth/adapters/audit.ts";
+import type { AuditTrail } from "../../src/features/audit/application/audit-trail.ts";
 import { createAccessStore } from "../../src/features/auth/adapters/store.ts";
 
 type Reply = { rows?: unknown[]; rowCount?: number } | Error;
@@ -33,7 +33,7 @@ function harness(replies: Record<string, Reply>) {
       audited.push(event);
     },
     emailOf: async () => "x@example.com",
-  } as unknown as AuditTrail;
+  } as unknown as AuditTrail<PoolClient>;
   return {
     store: createAccessStore(pool, "owner@example.com", audit),
     log,

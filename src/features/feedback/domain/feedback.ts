@@ -1,4 +1,4 @@
-import { type Metric, ratio } from "../../../shared/metric/metric.ts";
+import { type Metric, ratio } from "#shared/metric/metric.ts";
 
 export interface FeedbackSnapshot {
   observedAt: string;

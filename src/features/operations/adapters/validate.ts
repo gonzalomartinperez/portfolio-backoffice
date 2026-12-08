@@ -1,8 +1,8 @@
+import { compileContract } from "#shared/http/contract-validator.ts";
 import schema from "../../../../contracts/assistant-api/operations.schema.json" with {
   type: "json",
 };
 import type { components } from "../../../../contracts/assistant-api/operations.types";
-import { compileContract } from "../../../shared/http/contract-validator.ts";
 import type { ExecutionTrace, OperationalSnapshot } from "../domain/models.ts";
 
 export class OperationalPayloadError extends Error {

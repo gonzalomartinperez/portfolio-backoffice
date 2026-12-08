@@ -1,7 +1,7 @@
 import "server-only";
+import { reportSelection } from "../features/analytics/application/selection";
 import type { ProductRead } from "../features/analytics/domain/models";
 import type { ProductReportRead, ReportSelection } from "../features/analytics/domain/report";
-import { reportSelection } from "../features/analytics/presentation/selection";
 import { createContainer } from "./container.ts";
 
 export function loadProductAnalytics() {

@@ -1,5 +1,5 @@
-import { readBoundedJson } from "../../../shared/http/bounded-json.ts";
-import { serviceEndpoint } from "../../../shared/http/service-endpoint.ts";
+import { readBoundedJson } from "#shared/http/bounded-json.ts";
+import { serviceEndpoint } from "#shared/http/service-endpoint.ts";
 import type { FeedbackReadPort } from "../application/get-feedback.ts";
 import { parseFeedback } from "./validate.ts";
 

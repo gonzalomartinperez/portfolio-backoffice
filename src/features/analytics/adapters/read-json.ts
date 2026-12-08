@@ -1,4 +1,4 @@
-import { readBoundedJson } from "../../../shared/http/bounded-json.ts";
+import { readBoundedJson } from "#shared/http/bounded-json.ts";
 
 export interface ProductHttpConfig {
   enabled: boolean;

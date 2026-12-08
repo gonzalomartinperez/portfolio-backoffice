@@ -2,12 +2,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "@typescript/typescript6";
+import { guardErrors } from "./guards.ts";
 
 const within = (file: string, directory: string) =>
   file === directory || file.startsWith(directory + path.sep);
 function destinationFor(file: string, specifier: string): string | null {
   if (specifier.startsWith(".")) return path.resolve(path.dirname(file), specifier);
   if (specifier.startsWith("@/")) return path.resolve("src", specifier.slice(2));
+  for (const prefix of ["server", "shared", "features"])
+    if (specifier.startsWith(`#${prefix}/`))
+      return path.resolve("src", prefix, specifier.slice(prefix.length + 2));
   return null;
 }
 const serverPath = (file: string) => within(file, path.resolve("src/server"));
@@ -304,6 +308,7 @@ export function boundaryErrors(file: string, source: string) {
   }
   inspect(tree);
   errors.push(...environmentErrors(filename, source));
+  errors.push(...guardErrors(filename, source));
   for (const name of source.match(/NEXT_PUBLIC_[A-Z_]+/g) ?? [])
     errors.push(`public environment variable: ${name}`);
   return errors;

@@ -23,6 +23,7 @@
     "allowImportingTsExtensions": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
     "types": ["node", "react", "react-dom"]
   },
   "include": [

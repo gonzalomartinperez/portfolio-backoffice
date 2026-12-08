@@ -1,5 +1,5 @@
-import { getDocumentLocale } from "../../server/auth/session";
-import { routeStateCopy, SectionSkeleton } from "../../shared/ui/route-states";
+import { getDocumentLocale } from "#server/auth/session.ts";
+import { routeStateCopy, SectionSkeleton } from "#shared/ui/route-states.tsx";
 
 // Not a <main>: the root layout owns the single main#main (the skip link target), so this fallback
 // and the page that replaces it render only content inside it.

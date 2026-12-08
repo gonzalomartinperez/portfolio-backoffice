@@ -1,7 +1,7 @@
-import { getDocumentLocale } from "../../server/auth/session.ts";
-import { ButtonLink } from "../../shared/ui/button-link";
-import { languageTag } from "../../shared/ui/intl.ts";
-import { actions, card, page, stack } from "../../shared/ui/layout.ts";
+import { getDocumentLocale } from "#server/auth/session.ts";
+import { ButtonLink } from "#shared/ui/button-link.tsx";
+import { languageTag } from "#shared/ui/intl.ts";
+import { actions, card, page, stack } from "#shared/ui/layout.ts";
 export const metadata = {
   title: "Privacy / Privacidad — Portfolio backoffice",
   robots: { index: false, follow: false },

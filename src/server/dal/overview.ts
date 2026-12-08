@@ -1,6 +1,6 @@
 import "server-only";
-import type { Access } from "../../features/auth/domain/access.ts";
-import { allows } from "../../features/auth/domain/permissions.ts";
+import type { Access } from "#features/auth/domain/access.ts";
+import { allows } from "#features/auth/domain/permissions.ts";
 import { loadProductAnalytics } from "../analytics.ts";
 import { loadGrafanaDestination, loadOperations } from "../operations.ts";
 import { authorize } from "./authorize.ts";

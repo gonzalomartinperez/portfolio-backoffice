@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { authLocale } from "../../../features/auth/presentation/copy.ts";
-import type { AuthConfiguration } from "../../../server/auth/config.ts";
-import { authConfiguration } from "../../../server/env.ts";
+import { authLocale } from "#features/auth/presentation/copy.ts";
+import { authConfiguration } from "#server/env.ts";
 export function GET(request: Request) {
   const token = new URL(request.url).searchParams.get("token");
-  let configuration: AuthConfiguration;
+  let configuration: ReturnType<typeof authConfiguration>;
   try {
     configuration = authConfiguration();
   } catch {

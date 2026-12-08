@@ -1,7 +1,7 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { numberFormat } from "../../../shared/ui/intl.ts";
+import { numberFormat } from "#shared/ui/intl.ts";
 import styles from "./report.module.css";
 import { reportCopy } from "./report-copy";
 

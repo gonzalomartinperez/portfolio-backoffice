@@ -1,8 +1,8 @@
+import { compileContract } from "#shared/http/contract-validator.ts";
 import schema from "../../../../contracts/assistant-api/product-analytics-v2.schema.json" with {
   type: "json",
 };
 import type { components } from "../../../../contracts/assistant-api/product-analytics-v2.types";
-import { compileContract } from "../../../shared/http/contract-validator.ts";
 import { sections, validSemanticDimensions } from "../domain/models.ts";
 import { type ProductReport, type ReportSelection, regionsFor } from "../domain/report.ts";
 import { calendarWindow } from "./calendar.ts";

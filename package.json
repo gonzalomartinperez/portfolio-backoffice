@@ -38,6 +38,11 @@
     "mutation": "stryker run",
     "mutation:gate": "node scripts/mutation-gate.ts reports/mutation/mutation.json"
   },
+  "imports": {
+    "#server/*": "./src/server/*",
+    "#shared/*": "./src/shared/*",
+    "#features/*": "./src/features/*"
+  },
   "engines": {
     "node": ">=26 <27"
   },
