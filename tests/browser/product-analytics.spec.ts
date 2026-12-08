@@ -222,3 +222,17 @@ test("product and privacy content reflow with doubled text on a narrow viewport"
     }
   }
 });
+
+test("the daily chart library loads when its box nears the viewport", { tag: "@viewer" }, async ({
+  page,
+}) => {
+  test.skip(!available, "Available fixture only");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/analytics?locale=en");
+  const plot = page.locator("[data-chart]");
+  await expect(plot).toHaveAttribute("data-chart", "idle");
+  expect((await plot.boundingBox())?.y).toBeGreaterThan(844 + 200);
+  await expect(page.locator(".recharts-surface")).toHaveCount(0);
+  await plot.scrollIntoViewIfNeeded();
+  await expect(page.locator(".recharts-surface")).toBeVisible();
+});

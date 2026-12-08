@@ -40,6 +40,9 @@ export function compileContract(
     strictTypes: false,
     useDefaults: false,
     validateSchema: false,
+    // `required`, `properties` and `additionalProperties` see only own keys, so an object whose
+    // keys come from its prototype chain never conforms (nested objects included).
+    ownProperties: true,
     formats: Object.fromEntries(deferFormats.map((name) => [name, () => true])),
   });
   const validate = ajv.compile(requireAll ? (requireEveryKey(schema) as Schema) : schema);

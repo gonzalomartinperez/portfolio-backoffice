@@ -57,6 +57,13 @@ test("rejects non-object input and non-plain prototypes", () => {
   for (const value of [null, undefined, 1, "x", [], [productPayload]])
     assert.throws(() => parseProductSnapshot(value), invalid);
   assert.throws(() => parseProductSnapshot(Object.create(productPayload)), invalid);
+  for (const [key, inner] of Object.entries(productPayload))
+    if (typeof inner === "object" && inner !== null && !Array.isArray(inner))
+      assert.throws(
+        () => parseProductSnapshot({ ...productPayload, [key]: Object.create(inner) }),
+        invalid,
+        `nested inherited ${key}`,
+      );
 });
 
 test("privacy invariant: no key outside the contract ever passes", () => {

@@ -70,6 +70,8 @@ test("rejects non-object input and non-plain prototypes", () => {
     invalid,
     "inherited keys",
   );
+  const nested = { ...operationalPayload, usage: Object.create(operationalPayload.usage) };
+  assert.throws(() => parseOperationalSnapshot(nested), invalid, "nested inherited keys");
 });
 
 test("privacy invariant: no key outside the contract ever passes", () => {

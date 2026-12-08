@@ -14,7 +14,7 @@ const variants = ["default", "outline", "ghost"] as const;
 export default function KitPage() {
   if (!kitEnabled()) notFound();
   return (
-    <main id="main" tabIndex={-1}>
+    <div>
       <h1>Component kit</h1>
       <section id="button" aria-labelledby="button-heading">
         <h2 id="button-heading">Button</h2>
@@ -36,6 +36,6 @@ export default function KitPage() {
           </li>
         </ul>
       </section>
-    </main>
+    </div>
   );
 }

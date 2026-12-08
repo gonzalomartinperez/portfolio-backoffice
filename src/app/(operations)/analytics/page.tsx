@@ -120,7 +120,7 @@ export default async function Page({
   const reportText = reportCopy[locale];
   const legacy = view.kind === "legacy";
   return (
-    <main id="main" tabIndex={-1} lang={languageTag(locale)} className="operations-shell">
+    <div lang={languageTag(locale)} className="operations-shell">
       <header className="operations-header">
         <div>
           <p className="eyebrow">GMP / Backoffice</p>
@@ -137,6 +137,6 @@ export default async function Page({
       <ViewNavigation view={view} locale={locale} reportText={reportText} />
       <p>{legacy ? t.scope : reportText.scope}</p>
       <ViewBody view={view} locale={locale} t={t} reportText={reportText} />
-    </main>
+    </div>
   );
 }

@@ -1,0 +1,4 @@
+{
+  "$comment": "Design kit adoption (ADR 0012). false until the first sync from engineering-standards/design-kit, which does not exist yet. Once true, scripts/check-kit.ts fails when kit.lock.json is missing, and while false it fails when a lock exists. `check-kit --sync` sets it; never set it back.",
+  "adopted": false
+}
