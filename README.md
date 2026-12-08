@@ -9,6 +9,10 @@
 
 <img src="docs/assets/gallery/02-availability.png" alt="Operations overview rendered from labelled synthetic fixture data: assistant availability, knowledge freshness, executions and estimated usage." width="100%">
 
+**Status:** the v2 refactor is in progress on `develop` (the default branch), with `main` still on v1; it ships at the owner-authorized release.
+
+**Evidence:** every figure below links to a green CI run at a commit or to a committed ratchet file.
+
 ## Why
 
 The portfolio's public assistant lives in the [portfolio](https://github.com/gonzalomartinperez/portfolio)
@@ -85,7 +89,16 @@ preview serves synthetic data with signed fixture sessions.
 | Performance | Lighthouse (median of 5) and script bytes | budgets in `quality/ratchets/` |
 | Image | structure test, dockle, Grype, SBOM | no fixable High or Critical findings |
 
-Scores: [scorecard](docs/master-plan/scorecard.md); latest results: the
+Measured on the green `develop` CI run [47487617892](https://github.com/gonzalomartinperez/portfolio-backoffice/actions/runs/47487617892) at `7194848`, except mutation, which is the recorded baseline:
+
+| Measure | Value | Source |
+|---|---|---|
+| Unit tests | 257 passing in 47 files, plus 26 component tests | run 47487617892, jobs "Static checks" and "Component tests" |
+| Mutation score | 74.73 % overall over 1,591 mutants; permission module 98.94 % | [`mutation.json`](quality/ratchets/mutation.json) |
+| Lighthouse, `/` on mobile | performance 97, accessibility 100, best practices 100, TBT 71 ms, 155,131 B of script | `budget-summary` artifact of run 47487617892 |
+| axe WCAG 2.2 AA | 0 violations on every route, state, theme and locale | `tests/browser/accessibility.spec.ts`, available-mode browser run of 47487617892 (128 tests) |
+
+Scores: [scorecard](docs/master-plan/scorecard.md); other runs:
 [CI workflow](https://github.com/gonzalomartinperez/portfolio-backoffice/actions/workflows/ci.yml).
 
 ## Documentation
@@ -114,6 +127,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [SUPPORT.md]
 ## Scope and limits
 
 - No public chat, no visitor tracking beyond bounded aggregates, and no prompts, answers or provider keys.
+- Mutation score is under its 75 % target and unit coverage floors are low; both ratchets only rise ([progress](docs/master-plan/progress.md)).
 - Usage figures are estimates from configured prices, not a provider invoice.
 - CI evidence uses synthetic data and an isolated database; it does not prove live OAuth, TLS or production capacity.
 - Nothing is deployed or published without the owner's explicit authorization.

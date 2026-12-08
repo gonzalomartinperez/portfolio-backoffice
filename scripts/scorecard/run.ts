@@ -12,6 +12,7 @@ import {
 } from "../check-static-ratchets.ts";
 import { compareToBaseline, measureTheme } from "../check-tokens.ts";
 import { errorMessage, field, list, record, text } from "../json.ts";
+import { measureEvidence, type Probe, staleArtifacts } from "./evidence.ts";
 
 const names = {
   D1: "Architecture",
@@ -42,6 +43,9 @@ type Inputs = Partial<
   Record<"coverage" | "mutation" | "flaky" | "bundle" | "lighthouse" | "a11y", Artifact>
 > & {
   static?: Measured;
+  ciDuration?: Artifact;
+  probes?: Probe[];
+  provenance?: Record<string, string>;
   contrast?: number;
   commit?: string;
   runUrl?: string;
@@ -58,14 +62,19 @@ type Reading = {
 type AxisResult = { name: string; readings: Reading[]; gaps: { id: string; reason: string }[] };
 // Missing developer measurements stay explicit until the roadmap supplies their evidence.
 const roadmapGaps: Partial<Record<Axis, string>> = {
-  D1: "Guard output integration arrives with G1-G10 in M4",
   D2: "Lint/type counts arrive with the full scorecard in PBO-M2-11 part 2",
   D3: "Diff coverage and integration evidence arrive in PBO-M2-11 part 2",
-  D4: "CI duration evidence arrives in PBO-M2-11 part 2",
-  D5: "Security scan aggregation arrives in PBO-M2-11 part 2",
-  D7: "Structured logs arrive in M4; live SLO evidence arrives at MV",
-  D8: "Documentation checks arrive in PBO-M3-9",
+  D5: "CodeQL, zizmor and image-scan aggregation is not automated yet",
+  D7: "Live SLO evidence arrives at MV",
 };
+const artifactAxis = {
+  coverage: "D3",
+  mutation: "D3",
+  flaky: "D3",
+  bundle: "D6",
+  lighthouse: "D6",
+  a11y: "P3",
+} as const;
 
 function number(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
@@ -317,9 +326,91 @@ function warnAges(c: Collector, ratchets: Ratchets, today: number) {
   }
 }
 
-export function evaluate(inputs: Inputs, ratchets: Ratchets, date: string) {
+/**
+ * D4 from `scripts/ci-duration.ts --out`: p50 and p95 wall minutes of recent pull-request runs per
+ * class against the committed baseline plus slack. In report mode (the ratchet file's mode) a rise
+ * is a named gap, as the script itself only fails with --enforce; over-budget stays a gap because
+ * the budgets are a roadmap target (M1 acceptance), not a ratchet.
+ */
+function ciDurationReadings(c: Collector, inputs: Inputs, ratchets: Ratchets) {
+  if (!inputs.ciDuration) {
+    c.gap("D4", "ci-duration", "--ci-duration unavailable (needs the GitHub API)");
+    return;
+  }
+  const readings = record(field(inputs.ciDuration.data, "readings") ?? {});
+  if (Object.keys(readings).length === 0)
+    c.gap("D4", "ci-duration", "No pull-request runs measured");
+  for (const [runClass, data] of Object.entries(readings))
+    ciClassReadings(c, runClass, data, ratchets["ci-duration.json"], inputs.ciDuration.source);
+}
+
+function ciClassReadings(
+  c: Collector,
+  runClass: string,
+  data: unknown,
+  file: unknown,
+  source: string,
+) {
+  const enforce = field(file, "mode") === "enforce";
+  const slack = optionalNumber(field(file, "slackMinutes")) ?? 0;
+  for (const key of ["p50Minutes", "p95Minutes"] as const) {
+    const value = number(field(data, key));
+    const base = optionalNumber(field(file, "baseline", runClass, key));
+    const id = `ci-duration.${runClass}.${key}`;
+    if (base === null) c.gap("D4", id, `${value} min has no baseline in ci-duration.json`);
+    else if (enforce || value <= base + slack)
+      c.add("D4", id, value, base + slack, "lower", source);
+    else
+      c.gap("D4", id, `${value} min exceeds baseline ${base} + ${slack} (ratchet in report mode)`);
+  }
+  if (field(data, "withinBudget") === false)
+    c.gap(
+      "D4",
+      `ci-duration.${runClass}.budget`,
+      `p50 ${number(field(data, "p50Minutes"))} / p95 ${number(field(data, "p95Minutes"))} min over the ${number(field(data, "budgetP50Minutes"))} / ${number(field(data, "budgetP95Minutes"))} min budget`,
+    );
+}
+
+function probeReadings(c: Collector, probes: readonly Probe[] | undefined) {
+  if (probes === undefined) {
+    for (const axis of ["D1", "D5", "D7", "D8"] as const)
+      c.gap(axis, "probes", "evidence probes did not run");
+    return;
+  }
+  for (const probe of probes) {
+    if (probe.failures === null) c.gap(probe.axis, probe.id, probe.reason ?? "not measured");
+    else c.add(probe.axis, probe.id, probe.failures, 0, "lower", probe.source);
+  }
+}
+/** Drops artifacts that are not from the evaluated commit and records each as a regression. */
+function sameCommitGate(c: Collector, inputs: Inputs): Inputs {
+  const keys = Object.keys(artifactAxis) as (keyof typeof artifactAxis)[];
+  const present = keys.filter((key) => inputs[key] !== undefined);
+  const stale = staleArtifacts(present, inputs.commit, inputs.provenance);
+  const kept: Inputs = { ...inputs };
+  for (const key of stale) {
+    delete kept[key as keyof typeof artifactAxis];
+    c.add(
+      artifactAxis[key as keyof typeof artifactAxis],
+      `${key}.evidence-commit`,
+      1,
+      0,
+      "lower",
+      inputs[key as keyof typeof artifactAxis]?.source ?? key,
+    );
+    c.gap(
+      artifactAxis[key as keyof typeof artifactAxis],
+      key,
+      "artifact is not from the evaluated commit",
+    );
+  }
+  return kept;
+}
+
+export function evaluate(measured: Inputs, ratchets: Ratchets, date: string) {
   const c = collector();
   const { axes } = c;
+  const inputs = sameCommitGate(c, measured);
   for (const [id, reason] of Object.entries(roadmapGaps)) {
     if (id in names) axes[id]?.gaps.push({ id: "roadmap", reason });
   }
@@ -329,6 +420,8 @@ export function evaluate(inputs: Inputs, ratchets: Ratchets, date: string) {
   mutationReading(c, inputs, ratchets);
   countReadings(c, inputs);
   routeReadings(c, inputs, ratchets);
+  probeReadings(c, inputs.probes);
+  ciDurationReadings(c, inputs, ratchets);
   const scores = judgementReadings(axes, ratchets);
   const judgement = ratchets["scorecard.json"];
   warnAges(c, ratchets, dateValue(date));
@@ -371,6 +464,8 @@ const flags = [
   "commit",
   "run-url",
   "date",
+  "provenance",
+  "ci-duration",
 ];
 const usage = `Usage: node scripts/scorecard/run.ts ${flags.map((flag) => `[--${flag} <value>]`).join(" ")}`;
 export function parseArgs(args: string[]): Record<string, string> {
@@ -428,12 +523,40 @@ function measureStatic(inputs: Inputs, root: string) {
     console.error("Static tool spawn unavailable; using committed ratchet values.");
   }
 }
+function measureProbes(inputs: Inputs, root: string) {
+  try {
+    inputs.probes = measureEvidence(root);
+  } catch (error) {
+    const code = field(error, "code");
+    if (process.env.CI !== undefined || (code !== "EPERM" && code !== "ENOENT")) throw error;
+    console.error("Evidence probes unavailable; the axes keep their gaps.");
+  }
+}
 function readRatchets(cwd: string): Ratchets {
   const ratchets: Ratchets = {};
   const directory = path.join(cwd, "quality/ratchets");
   for (const file of readdirSync(directory).filter((name) => name.endsWith(".json")))
     ratchets[file] = readJson(path.join(directory, file));
   return ratchets;
+}
+
+function provenance(file: string): Record<string, string> {
+  if (!existsSync(file)) throw new Error("--provenance file does not exist");
+  const entries = Object.entries(record(readJson(file)));
+  return Object.fromEntries(entries.map(([key, value]) => [key, text(value)]));
+}
+
+/** Reads the JSON file named by an option; a path that does not exist is an error. */
+function readArtifact(
+  options: ReturnType<typeof parseArgs>,
+  flag: string,
+  cwd: string,
+): Artifact | undefined {
+  const source = options[flag];
+  if (!source) return undefined;
+  const file = path.resolve(cwd, source);
+  if (!existsSync(file)) throw new Error(`--${flag} file does not exist: ${source}`);
+  return { source, data: readJson(file) };
 }
 
 async function readInputs(options: ReturnType<typeof parseArgs>, cwd: string): Promise<Inputs> {
@@ -443,13 +566,13 @@ async function readInputs(options: ReturnType<typeof parseArgs>, cwd: string): P
       (await promisify(execFile)("git", ["rev-parse", "HEAD"], { cwd })).stdout.trim(),
   };
   if (options["run-url"]) inputs.runUrl = options["run-url"];
+  if (options.provenance) inputs.provenance = provenance(path.resolve(cwd, options.provenance));
   for (const key of ["coverage", "mutation", "flaky", "bundle", "lighthouse", "a11y"] as const) {
-    const source = options[key];
-    if (!source) continue;
-    const file = path.resolve(cwd, source);
-    if (!existsSync(file)) throw new Error(`--${key} file does not exist: ${source}`);
-    inputs[key] = { source, data: readJson(file) };
+    const artifact = readArtifact(options, key, cwd);
+    if (artifact) inputs[key] = artifact;
   }
+  const ciDuration = readArtifact(options, "ci-duration", cwd);
+  if (ciDuration) inputs.ciDuration = ciDuration;
   return inputs;
 }
 
@@ -459,7 +582,8 @@ export async function main(args: string[], cwd = process.cwd()): Promise<number>
     const ratchets = readRatchets(cwd);
     const inputs = await readInputs(options, cwd);
     measureStatic(inputs, cwd);
-    const css = readFileSync(path.join(cwd, "src/app/style.css"), "utf8");
+    measureProbes(inputs, cwd);
+    const css = readFileSync(path.join(cwd, "src/design/theme.css"), "utf8");
     inputs.contrast = (["dark", "light"] as const).reduce(
       (count, theme) =>
         count +

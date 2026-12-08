@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { createFeedbackHttp } from "../../src/features/operations/adapters/feedback-http.ts";
-import { parseFeedback } from "../../src/features/operations/adapters/feedback-validate.ts";
-import { helpfulShare } from "../../src/features/operations/domain/feedback.ts";
+import { createFeedbackHttp } from "../../src/features/feedback/adapters/http.ts";
+import { parseFeedback } from "../../src/features/feedback/adapters/validate.ts";
+import { helpfulShare } from "../../src/features/feedback/domain/feedback.ts";
 import { feedbackPayload } from "../fixtures/feedback.ts";
 
 const config = {
@@ -13,8 +13,8 @@ const config = {
 test("rating signal maps closed wire and preserves no-rating as undefined share", () => {
   const result = parseFeedback(feedbackPayload);
   assert.equal(result.up, 14);
-  assert.equal(helpfulShare({ ...result, up: 0, down: 0 }), null);
-  assert.equal(helpfulShare({ ...result, up: 1, down: 1 }), 0.5);
+  assert.deepEqual(helpfulShare({ ...result, up: 0, down: 0 }), { kind: "unavailable" });
+  assert.deepEqual(helpfulShare({ ...result, up: 1, down: 1 }), { kind: "available", value: 0.5 });
   for (const change of [
     { message: "synthetic" },
     { up: -1 },

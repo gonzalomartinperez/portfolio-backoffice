@@ -106,7 +106,7 @@ test("job names in the profile map and ci.yml agree and ci-gate needs every job"
   assert.deepEqual([...named].sort(), [...ownJobs, ...sharedJobs].sort());
   assert.deepEqual(
     Object.keys(jobs).sort(),
-    ["classify", "ci-gate", "required-checks", ...ownJobs, ...sharedJobs].sort(),
+    ["classify", "ci-gate", ...ownJobs, ...sharedJobs].sort(),
   );
   for (const id of [...ownJobs, ...sharedJobs]) {
     assert.equal(
@@ -119,16 +119,10 @@ test("job names in the profile map and ci.yml agree and ci-gate needs every job"
   const gate = record(jobs["ci-gate"]);
   assert.equal(gate.name, "ci-gate");
   assert.equal(gate.if, "always()");
-  // Transitional alias for the branch-protection context "Required checks" (PBO-M1-11).
-  const alias = record(jobs["required-checks"]);
-  assert.equal(alias.name, "Required checks");
-  assert.equal(alias.if, "always()");
-  assert.deepEqual(alias.needs, ["ci-gate"]);
-  assert.match(text(field(list(alias.steps)[0], "run")), /^test "\$GATE_RESULT" = success$/);
   assert.deepEqual(
     list(gate.needs).map(text).sort(),
     Object.keys(jobs)
-      .filter((id) => !["ci-gate", "required-checks"].includes(id))
+      .filter((id) => id !== "ci-gate")
       .sort(),
   );
   assert.deepEqual(gate.permissions, {});
@@ -288,4 +282,30 @@ test("the image is built once and the runtime jobs load that exact tarball", () 
     assert.equal(field(load, "env", "IMAGE_ID"), `$${"{{"} needs.build.outputs.image-id }}`);
     assert.match(text(field(load, "run")), /docker image inspect portfolio-backoffice:rc --format/);
   }
+});
+
+test("the browser job is a complete shard matrix and never uploads blob reports", () => {
+  const job = record(field(workflow(), "jobs", "browser"));
+  const matrix = record(field(job, "strategy", "matrix"));
+  assert.equal(field(job, "strategy", "fail-fast"), false);
+  const shards = list(matrix.shard).map(Number);
+  assert.deepEqual(
+    shards,
+    Array.from({ length: shards.length }, (_, index) => index + 1),
+  );
+  assert.equal(field(job, "env", "SHARD_TOTAL"), String(shards.length));
+  assert.deepEqual(matrix.include, [{ shard: 0 }]);
+  const steps = list(job.steps).map(record);
+  const named = (fragment: string) =>
+    steps.find((step) => text(step.name ?? "").includes(fragment));
+  // Shard 0 runs only the visual baseline; every other step of the suite skips it.
+  assert.equal(named("pre-redesign visual baseline")?.if, "matrix.shard == 0");
+  for (const fragment of ["Verify real-database", "Verify operational failure", "Prove this shard"])
+    assert.equal(named(fragment)?.if, "matrix.shard != 0", fragment);
+  for (const step of steps.filter((step) => String(step.uses ?? "").includes("upload-artifact")))
+    assert.doesNotMatch(
+      JSON.stringify(field(step, "with", "path")),
+      /blob-report|\.zip/,
+      "blob reports can hold invitation links and are never uploaded",
+    );
 });

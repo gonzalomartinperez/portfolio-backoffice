@@ -1,8 +1,8 @@
 import { SignIn } from "../../features/auth/entry.tsx";
-import styles from "../../features/auth/presentation/auth.module.css";
 import { authCopy, authLocale } from "../../features/auth/presentation/copy.ts";
 import { getAuthLocale, readiness } from "../../server/auth/session.ts";
 import { languageTag } from "../../shared/ui/intl.ts";
+import { errorText, notice, page } from "../../shared/ui/layout.ts";
 export const metadata = {
   title: "Sign in — Portfolio backoffice",
   robots: { index: false, follow: false },
@@ -18,7 +18,7 @@ export default async function SignInPage({
   const available = await readiness();
   const copy = authCopy[locale];
   return (
-    <main id="main" lang={languageTag(locale)} className={styles.main}>
+    <div lang={languageTag(locale)} className={page()}>
       <SignIn locale={locale} unavailable={!available} />
       <p>
         <a href={`/privacy?locale=${locale}`}>
@@ -26,16 +26,16 @@ export default async function SignInPage({
         </a>
       </p>
       {!available ? (
-        <p className={styles.notice} role="status">
+        <p className={notice()} role="status">
           {copy.unavailable}
         </p>
       ) : (
         params.error && (
-          <p className={styles.error} role="alert">
+          <p className={errorText()} role="alert">
             {copy.denied}
           </p>
         )
       )}
-    </main>
+    </div>
   );
 }

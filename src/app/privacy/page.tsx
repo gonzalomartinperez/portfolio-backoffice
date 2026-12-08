@@ -1,7 +1,7 @@
-import styles from "../../features/auth/presentation/auth.module.css";
 import { getDocumentLocale } from "../../server/auth/session.ts";
 import { ButtonLink } from "../../shared/ui/button-link";
 import { languageTag } from "../../shared/ui/intl.ts";
+import { actions, card, page, stack } from "../../shared/ui/layout.ts";
 export const metadata = {
   title: "Privacy / Privacidad — Portfolio backoffice",
   robots: { index: false, follow: false },
@@ -48,11 +48,11 @@ export default async function Page() {
   const locale = await getDocumentLocale();
   const t = locale === "es" ? es : en;
   return (
-    <main id="main" lang={languageTag(locale)} className={styles.main}>
-      <article className={`${styles.card} ${styles.stack}`}>
+    <div lang={languageTag(locale)} className={page()}>
+      <article className={card(stack())}>
         <h1>{t.title}</h1>
         <p>{t.intro}</p>
-        <nav className={styles.actions} aria-label={locale === "es" ? "Idioma" : "Language"}>
+        <nav className={actions()} aria-label={locale === "es" ? "Idioma" : "Language"}>
           <a
             href="/privacy?locale=en"
             hrefLang="en"
@@ -81,6 +81,6 @@ export default async function Page() {
         </a>
         <ButtonLink href={`/sign-in?locale=${locale}`}>{t.back}</ButtonLink>
       </article>
-    </main>
+    </div>
   );
 }

@@ -4,7 +4,7 @@ This tutorial takes you from a fresh clone to a running backoffice: first with y
 
 ## With your development OAuth applications
 
-Use Linux/WSL, Node **24.22.3** from `.nvmrc`, npm and a dedicated PostgreSQL database.
+Use Linux/WSL, Node **26.13.1** from `.nvmrc`, npm and a dedicated PostgreSQL database.
 
 ```sh
 gh repo clone gonzalomartinperez/portfolio-backoffice

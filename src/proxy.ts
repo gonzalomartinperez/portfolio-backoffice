@@ -4,6 +4,14 @@ import { type NextRequest, NextResponse } from "next/server";
 // request header (always set or removed here, so a client cannot inject it) for `<html lang>`.
 export const localeHeader = "x-backoffice-locale";
 export const nonceHeader = "x-nonce";
+export const requestIdHeader = "x-request-id";
+
+// The request id is always generated here (ADR 0017): an inbound `x-request-id` is never trusted,
+// so a client cannot choose, replay or collide log correlation ids. Any inbound value is
+// overwritten, on the forwarded request and on the response.
+export function requestIdFor(): string {
+  return crypto.randomUUID();
+}
 
 // Strict CSP with a per-request nonce (ADR 0015). Next reads the nonce from the request CSP
 // header while rendering and stamps it on its framework scripts and inline styles. Script
@@ -48,9 +56,12 @@ export function proxy(request?: NextRequest) {
     dev: process.env.NODE_ENV === "development",
   });
   forwarded.set(nonceHeader, nonce);
+  const requestId = requestIdFor();
+  forwarded.set(requestIdHeader, requestId);
   forwarded.set("Content-Security-Policy", policy);
   const response = NextResponse.next({ request: { headers: forwarded } });
   response.headers.set("Content-Security-Policy", policy);
+  response.headers.set(requestIdHeader, requestId);
   if (secure)
     response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
   response.headers.set("X-Frame-Options", "DENY");

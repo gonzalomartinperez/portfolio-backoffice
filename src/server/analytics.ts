@@ -1,29 +1,14 @@
 import "server-only";
-import { createProductHttp } from "../features/analytics/adapters/http";
-import { createProductReportHttp } from "../features/analytics/adapters/report-http";
-import { readProductAnalytics } from "../features/analytics/application/read";
-import { readProductReport } from "../features/analytics/application/read-report";
 import type { ProductRead } from "../features/analytics/domain/models";
 import type { ProductReportRead, ReportSelection } from "../features/analytics/domain/report";
 import { reportSelection } from "../features/analytics/presentation/selection";
+import { createContainer } from "./container.ts";
+
 export function loadProductAnalytics() {
-  return readProductAnalytics(
-    createProductHttp({
-      enabled: process.env.PRODUCT_ANALYTICS_ENABLED === "true",
-      origin: process.env.OPERATIONS_API_ORIGIN,
-      token: process.env.OPERATIONS_READ_TOKEN,
-    }),
-  );
+  return createContainer().analytics.read();
 }
 export function loadProductReport(selection: ReportSelection) {
-  return readProductReport(
-    createProductReportHttp({
-      enabled: process.env.PRODUCT_ANALYTICS_ENABLED === "true",
-      origin: process.env.OPERATIONS_API_ORIGIN,
-      token: process.env.OPERATIONS_READ_TOKEN,
-    }),
-    selection,
-  );
+  return createContainer().analytics.readReport(selection);
 }
 
 export type AnalyticsView =

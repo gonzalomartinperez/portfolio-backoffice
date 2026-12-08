@@ -10,20 +10,6 @@ export function member<T extends string>(values: readonly T[], value: unknown): 
   for (const candidate of values) if (candidate === value) return candidate;
   throw new Error("Invalid aggregate dimension");
 }
-export function integer(value: unknown, minimum = 0, maximum = 310000): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isSafeInteger(value) ||
-    value < minimum ||
-    value > maximum
-  )
-    throw new Error("Invalid aggregate count");
-  return value;
-}
-export function rows(value: unknown, maximum: number): unknown[] {
-  if (!Array.isArray(value) || value.length > maximum) throw new Error("Invalid aggregate rows");
-  return value;
-}
 export function day(value: unknown): string {
   if (
     typeof value !== "string" ||

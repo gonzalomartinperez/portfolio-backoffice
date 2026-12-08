@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import { Button } from "../../../shared/ui/button.tsx";
+import { actions, stack } from "../../../shared/ui/layout.ts";
 import type { BrowserSessionPort } from "../application/browser-session.ts";
-import styles from "./auth.module.css";
 import { type AuthLocale, authCopy } from "./copy.ts";
 export function LinkAccount({
   locale = "en",
@@ -30,10 +30,10 @@ export function LinkAccount({
     }
   }
   return (
-    <section className={styles.stack} aria-labelledby="link-title">
+    <section className={stack()} aria-labelledby="link-title">
       <h2 id="link-title">{copy.linkTitle}</h2>
       <p>{copy.linkIntro}</p>
-      <div className={styles.actions}>
+      <div className={actions()}>
         <Button disabled={pending} onClick={() => void link("google")}>
           {copy.linkGoogle}
         </Button>

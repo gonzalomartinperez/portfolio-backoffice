@@ -1,5 +1,6 @@
+import { unavailable } from "../../../shared/metric/metric.ts";
 import { dateTimeFormat, numberFormat } from "../../../shared/ui/intl.ts";
-import { type FeedbackRead, helpfulShare } from "../domain/feedback";
+import { type FeedbackRead, helpfulShare } from "../domain/feedback.ts";
 
 const en = {
   title: "Answer feedback",
@@ -35,7 +36,7 @@ export function FeedbackOverview({
 }) {
   const t = locale === "es" ? es : en;
   const snapshot = result.kind === "available" ? result.snapshot : null;
-  const share = snapshot ? helpfulShare(snapshot) : null;
+  const share = snapshot ? helpfulShare(snapshot) : unavailable;
   const format = numberFormat(locale);
   const percent = numberFormat(locale, {
     style: "percent",
@@ -53,11 +54,11 @@ export function FeedbackOverview({
             <dt>{t.unhelpful}</dt>
             <dd>{format.format(snapshot.down)}</dd>
           </dl>
-          {share === null ? (
+          {share.kind === "unavailable" ? (
             <p>{t.empty}</p>
           ) : (
             <p>
-              {t.share}: <strong>{percent.format(share)}</strong>
+              {t.share}: <strong>{percent.format(share.value)}</strong>
             </p>
           )}
           <p>

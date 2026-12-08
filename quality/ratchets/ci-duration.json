@@ -1,0 +1,26 @@
+{
+  "$comment": "CI wall-clock baseline (PBO-M5), written by `node scripts/ci-duration.ts --write` from recent successful pull-request runs of ci.yml (REST API). Budgets come from .github/ci-profile.json (code and docs profiles); the class `code` is a run that executed the Browser tests job. Mode report: the script prints the reading and fails only with --enforce, when p50 or p95 rise more than slackMinutes above this baseline (the mode field is informational). Baseline values only fall; rewrite after a verified speed-up.",
+  "mode": "report",
+  "slackMinutes": 2,
+  "baseline": {
+    "code": {
+      "runs": 24,
+      "p50Minutes": 9.5,
+      "p95Minutes": 26.2,
+      "queueP50Minutes": 0.8,
+      "budgetP50Minutes": 6,
+      "budgetP95Minutes": 12,
+      "withinBudget": false
+    },
+    "docs": {
+      "runs": 6,
+      "p50Minutes": 2.2,
+      "p95Minutes": 5.9,
+      "queueP50Minutes": 0.6,
+      "budgetP50Minutes": 2,
+      "budgetP95Minutes": 4,
+      "withinBudget": false
+    }
+  },
+  "measuredAt": "2026-12-06"
+}

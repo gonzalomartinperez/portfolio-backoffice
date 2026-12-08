@@ -45,10 +45,10 @@ fileExistenceTests:
     path: /app/scripts/auth-migrate.ts
     shouldExist: true
   - name: IAM migration
-    path: /app/migrations/001-access.sql
+    path: /app/migrations/0001_access.sql
     shouldExist: true
   - name: audit migration
-    path: /app/migrations/002-audit.sql
+    path: /app/migrations/0002_audit.sql
     shouldExist: true
   - name: no dotenv
     path: /app/.env

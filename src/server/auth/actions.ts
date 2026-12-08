@@ -3,13 +3,14 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { inviteViewer, revokeViewerAccess } from "../../features/auth/application/manage-access.ts";
 import { authLocale } from "../../features/auth/domain/locale.ts";
-import { getAuthRuntime, requireOwner } from "./session.ts";
+import { authorize } from "../dal/authorize.ts";
+import { getAuthRuntime } from "./session.ts";
 export interface InviteResult {
   link: string | null;
   error: "invalid-email" | "unavailable" | null;
 }
 export async function inviteUser(_previous: InviteResult, data: FormData): Promise<InviteResult> {
-  const actor = await requireOwner();
+  const actor = await authorize("access:manage");
   const runtime = getAuthRuntime();
   const result = await inviteViewer(
     actor,
@@ -30,7 +31,7 @@ export async function inviteUser(_previous: InviteResult, data: FormData): Promi
   };
 }
 export async function revokeAccess(data: FormData): Promise<void> {
-  const actor = await requireOwner();
+  const actor = await authorize("access:manage");
   const runtime = getAuthRuntime();
   const result = await revokeViewerAccess(
     actor,

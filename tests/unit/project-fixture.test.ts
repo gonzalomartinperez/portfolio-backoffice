@@ -122,3 +122,50 @@ test("signed fixture sessions require legacy isolation or verified project owner
     ),
   );
 });
+
+test("project IAM fixture reports the first failing identity, endpoint and metadata check", () => {
+  const run = (
+    url: string,
+    identity: { containerId?: string; fixtureId?: string },
+    inspected: unknown,
+    role: "portfolio_iam_runtime" | "portfolio_iam_migrator" = "portfolio_iam_runtime",
+  ) =>
+    verifyProjectDatabase(
+      url,
+      { containerId: identity.containerId, fixtureId: identity.fixtureId },
+      role,
+      () => inspected,
+    );
+  const rejects = (call: () => void, expected: RegExp) => assert.throws(call, expected);
+  rejects(
+    () => run(connection, { containerId: "short", fixtureId: "x" }, metadata()),
+    /identity is required/,
+  );
+  rejects(() => run("not a url", authority, metadata()), /Invalid isolated IAM fixture connection/);
+  rejects(
+    () => run(connection, authority, metadata(), "portfolio_iam_migrator"),
+    /endpoint or identity is invalid/,
+  );
+  rejects(() => run(`${connection}?x=1`, authority, metadata()), /endpoint or identity is invalid/);
+  rejects(() => run(connection, authority, null), /Invalid IAM fixture metadata/);
+  rejects(() => run(connection, authority, [metadata()]), /Invalid IAM fixture metadata/);
+  rejects(
+    () => run(connection, authority, { ...metadata(), State: null }),
+    /Incomplete IAM fixture metadata/,
+  );
+  const noLabels = metadata();
+  (noLabels.Config as { Labels: unknown }).Labels = "none";
+  rejects(() => run(connection, authority, noLabels), /Missing IAM fixture ownership or ports/);
+  const noPorts = metadata();
+  (noPorts.NetworkSettings as { Ports: unknown }).Ports = null;
+  rejects(() => run(connection, authority, noPorts), /Missing IAM fixture ownership or ports/);
+  const image = metadata();
+  image.Config.Image = "postgres:17";
+  rejects(() => run(connection, authority, image), /does not match its owned loopback container/);
+  const noBinding = metadata();
+  (noBinding.NetworkSettings.Ports as Record<string, unknown>)["5432/tcp"] = [];
+  rejects(
+    () => run(connection, authority, noBinding),
+    /does not match its owned loopback container/,
+  );
+});

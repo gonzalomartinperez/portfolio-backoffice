@@ -22,6 +22,9 @@ const clientIslands: Record<string, Record<string, string[] | null>> = {
   "src/app/error.tsx": { RouteError: ["retry"] },
   "src/app/global-error.tsx": { GlobalError: ["retry"] },
   "src/features/analytics/presentation/metrics.tsx": { ProductMetrics: ["snapshot", "locale"] },
+  "src/features/analytics/presentation/lazy-report-chart.tsx": {
+    LazyDailyViewsChart: ["days", "locale"],
+  },
   "src/features/analytics/presentation/report-chart.tsx": { DailyViewsChart: ["days", "locale"] },
   "src/features/analytics/presentation/report-filters.tsx": {
     ReportFilters: ["selection", "locale"],
@@ -31,7 +34,7 @@ const clientIslands: Record<string, Record<string, string[] | null>> = {
   },
   "src/features/operations/presentation/preferences.tsx": { Preferences: ["locale", "theme"] },
   "src/features/auth/presentation/invite-form.tsx": { InviteForm: ["locale"] },
-  // `subject` is the member email, rendered only on /access, which requireOwner guards.
+  // `subject` is the member email, rendered only on /access, which authorize("access:read") guards.
   "src/features/auth/presentation/revoke-control.tsx": {
     RevokeControl: ["id", "kind", "subject", "locale"],
   },
@@ -126,7 +129,8 @@ beforeEach(() => {
 
 test("data handed to client islands holds only allowlisted keys and no secret", async () => {
   vi.stubGlobal("fetch", upstream());
-  const { loadFeedback, loadOperations } = await import("../../src/server/operations.ts");
+  const { loadOperations } = await import("../../src/server/operations.ts");
+  const { loadFeedback } = await import("../../src/server/feedback.ts");
   const { loadAnalyticsView, loadProductAnalytics, loadProductReport } = await import(
     "../../src/server/analytics.ts"
   );

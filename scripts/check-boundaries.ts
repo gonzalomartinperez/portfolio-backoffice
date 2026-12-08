@@ -1,4 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import ts from "@typescript/typescript6";
 
 const within = (file: string, directory: string) =>
@@ -30,7 +32,12 @@ function sourcePlacement(file: string): SourcePlacement | null {
   const [root, name, layer, ...nested] = relative.split(path.sep);
   if (relative === "proxy.ts") return "proxy";
   if ((root === "app" || root === "server") && name) return root;
-  if (root === "shared" && name && ["ui", "http", "accessibility"].includes(name) && layer)
+  if (
+    root === "shared" &&
+    name &&
+    ["ui", "http", "accessibility", "metric"].includes(name) &&
+    layer
+  )
     return "shared";
   if (root !== "features" || !name || !/^[a-z][a-z0-9-]*$/.test(name)) return null;
   if (layer && /^entry\.(?:[cm]?ts|tsx)$/.test(layer) && nested.length === 0) return "entry";
@@ -43,6 +50,133 @@ function sourcePlacement(file: string): SourcePlacement | null {
   )
     return layer;
   return null;
+}
+
+// G1: `process.env` is read only in src/server/env.ts. src/proxy.ts is a time-boxed exception while
+// the observability PRs (#179, #185) edit it; remove the entry when it moves to env.ts. A unit test
+// fails if the entry stops matching a real read, so it cannot linger.
+export const PROCESS_ENV_ALLOWED = ["src/server/env.ts", "src/proxy.ts"];
+
+const isProcess = (node: ts.Node): boolean =>
+  (ts.isIdentifier(node) && node.text === "process") ||
+  (ts.isPropertyAccessExpression(node) &&
+    node.name.text === "process" &&
+    ts.isIdentifier(node.expression) &&
+    ["globalThis", "global"].includes(node.expression.text));
+
+const PROCESS_MODULES = ["node:process", "process"];
+
+// `process` handed around as a value (`const p = process`, `f(process)`, `{ ...process }`) would
+// hide a later `.env`; property access on it (`process.cwd()`) stays allowed.
+function bareProcessValue(node: ts.Identifier): boolean {
+  const parent = node.parent;
+  if (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent))
+    return parent.expression !== node;
+  if (ts.isTypeQueryNode(parent) || ts.isTypeOfExpression(parent)) return false;
+  const declaration =
+    (ts.isBindingElement(parent) ||
+      ts.isPropertyAssignment(parent) ||
+      ts.isImportSpecifier(parent)) &&
+    parent.name === node;
+  return !declaration;
+}
+
+const requiresProcessModule = (node: ts.CallExpression): boolean =>
+  ts.isIdentifier(node.expression) &&
+  node.expression.text === "require" &&
+  !!node.arguments[0] &&
+  ts.isStringLiteralLike(node.arguments[0]) &&
+  PROCESS_MODULES.includes(node.arguments[0].text);
+
+const destructuresProcessEnv = (node: ts.VariableDeclaration): boolean =>
+  !!node.initializer &&
+  isProcess(node.initializer) &&
+  ts.isObjectBindingPattern(node.name) &&
+  node.name.elements.some((element) => (element.propertyName ?? element.name).getText() === "env");
+
+const importsProcessEnv = (clause: ts.ImportClause | undefined): boolean =>
+  !!clause &&
+  (!!clause.name ||
+    (!!clause.namedBindings &&
+      (ts.isNamespaceImport(clause.namedBindings) ||
+        clause.namedBindings.elements.some(
+          (element) => (element.propertyName ?? element.name).text === "env",
+        ))));
+
+const isEnvAccess = (node: ts.PropertyAccessExpression | ts.ElementAccessExpression): boolean =>
+  isProcess(node.expression) &&
+  (ts.isPropertyAccessExpression(node)
+    ? node.name.text === "env"
+    : ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === "env");
+
+const readsProcessModule = (node: ts.ImportDeclaration): boolean =>
+  ts.isStringLiteral(node.moduleSpecifier) &&
+  PROCESS_MODULES.includes(node.moduleSpecifier.text) &&
+  importsProcessEnv(node.importClause);
+
+function readsProcessEnv(node: ts.Node): boolean {
+  if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
+    return isEnvAccess(node);
+  if (ts.isVariableDeclaration(node)) return destructuresProcessEnv(node);
+  if (ts.isIdentifier(node)) return node.text === "process" && bareProcessValue(node);
+  if (ts.isCallExpression(node)) return requiresProcessModule(node);
+  return ts.isImportDeclaration(node) && readsProcessModule(node);
+}
+
+export function processEnvReads(file: string, source: string): number {
+  const tree = ts.createSourceFile(path.resolve(file), source, ts.ScriptTarget.Latest, true);
+  let reads = 0;
+  const visit = (node: ts.Node) => {
+    if (readsProcessEnv(node)) reads++;
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return reads;
+}
+
+function environmentErrors(file: string, source: string): string[] {
+  const relative = path.relative(process.cwd(), file).split(path.sep).join("/");
+  if (PROCESS_ENV_ALLOWED.includes(relative) || processEnvReads(file, source) === 0) return [];
+  return ["process.env outside src/server/env.ts"];
+}
+
+const INFRA_PACKAGES = ["pg", "pg-pool", "better-auth", "@better-auth", "better-call", "kysely"];
+
+// G2: routes and pages reach the system only through server/*, a feature's presentation or entry,
+// and shared/*; adapters, application, domain and infrastructure packages stay behind the server.
+function appDependencyErrors(
+  placement: SourcePlacement | null,
+  specifier: string,
+  destination: string | null,
+): string[] {
+  if (placement !== "app") return [];
+  if (INFRA_PACKAGES.some((name) => specifier === name || specifier.startsWith(`${name}/`)))
+    return ["app infrastructure dependency"];
+  const features = path.resolve("src/features");
+  if (!destination || !within(destination, features)) return [];
+  const [, layer] = path.relative(features, destination).split(path.sep);
+  return layer === "presentation" || /^entry(?:\.[^.]+)*$/.test(layer ?? "")
+    ? []
+    : ["app feature dependency"];
+}
+
+// `shared/metric` is the one shared module the pure layers may use (Metric<T>, no I/O).
+function pureLayerErrors(
+  domain: boolean,
+  application: boolean,
+  feature: string,
+  destination: string | null,
+): string[] {
+  if (
+    (!domain && !application) ||
+    (destination && within(destination, path.resolve("src/shared/metric")))
+  )
+    return [];
+  const allowed = domain ? ["domain"] : ["application", "domain"];
+  const inside =
+    !!destination && allowed.some((layer) => within(destination, path.join(feature, layer)));
+  if (inside) return [];
+  return [domain ? "domain dependency" : "application dependency"];
 }
 
 export function boundaryErrors(file: string, source: string) {
@@ -60,7 +194,8 @@ export function boundaryErrors(file: string, source: string) {
   const errors: string[] = placement === null ? ["unclassified source"] : [];
   function dependency(specifier: unknown) {
     if (typeof specifier !== "string") {
-      if (domain || application || presentation) errors.push("computed dependency");
+      if (domain || application || presentation || placement === "app")
+        errors.push("computed dependency");
       return;
     }
     const destination = destinationFor(filename, specifier);
@@ -74,14 +209,7 @@ export function boundaryErrors(file: string, source: string) {
             destination.replace(/\.ts$/, "") === path.resolve("src/features/auth/adapters/store"))))
     )
       errors.push("client server dependency");
-    if (domain && (!destination || !within(destination, path.join(feature, "domain"))))
-      errors.push("domain dependency");
-    if (
-      application &&
-      (!destination ||
-        !["application", "domain"].some((layer) => within(destination, path.join(feature, layer))))
-    )
-      errors.push("application dependency");
+    errors.push(...pureLayerErrors(domain, application, feature, destination));
     if (
       presentation &&
       ((destination && within(destination, path.join(feature, "adapters"))) ||
@@ -96,6 +224,7 @@ export function boundaryErrors(file: string, source: string) {
         destination.replace(/\.(?:[cm]?ts|tsx)$/, "") === path.join(feature, "entry"))
     )
       errors.push("adapter outer dependency");
+    errors.push(...appDependencyErrors(placement, specifier, destination));
     if (!adapter && destination && within(destination, path.resolve("contracts")))
       errors.push("wire schema dependency");
   }
@@ -174,6 +303,7 @@ export function boundaryErrors(file: string, source: string) {
     ts.forEachChild(node, inspect);
   }
   inspect(tree);
+  errors.push(...environmentErrors(filename, source));
   for (const name of source.match(/NEXT_PUBLIC_[A-Z_]+/g) ?? [])
     errors.push(`public environment variable: ${name}`);
   return errors;
@@ -341,4 +471,26 @@ export function moduleGraphErrors(sources: Record<string, string>): string[] {
     inspectClient(file);
   }
   return errors;
+}
+
+/** Boundary violations of the real tree under `root`, one `file: message` line each. */
+export function treeErrors(root = "src"): string[] {
+  const sources: Record<string, string> = {};
+  const errors: string[] = [];
+  for (const file of readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter(architectureSourceFile)
+    .sort()) {
+    const name = path.join(root, file).split(path.sep).join("/");
+    sources[name] = readFileSync(name, "utf8");
+    for (const error of boundaryErrors(name, sources[name])) errors.push(`${name}: ${error}`);
+  }
+  return [...errors, ...moduleGraphErrors(sources)];
+}
+
+// CLI entry: the scorecard D1 probe runs this and counts a nonzero exit as a failure.
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const errors = treeErrors();
+  for (const error of errors) console.error(error);
+  if (errors.length === 0) console.log("Architecture boundaries: no violations.");
+  process.exitCode = errors.length > 0 ? 1 : 0;
 }

@@ -133,7 +133,7 @@ Typed, validated once at boot; any missing or malformed variable fails the proce
 | G7 | `contracts/**` types only imported from `adapters/contract` and tests |
 | G8 | No import cycles (Biome `noImportCycles`); no undeclared dependencies |
 | G9 | Every `"use server"` export calls `authorize` (the action pipeline test) |
-| G10 | No colour, spacing or type literals outside tokens: no hex, `rgb()`, `hsl()`, `oklch()` in `src/**` except `design/theme.css`; no Tailwind arbitrary values of colour or length (`bg-[#...]`, `p-[13px]`) outside an allowlist with a reason |
+| G10 | No colour, spacing or type literals outside tokens: no hex, `rgb()`, `hsl()`, `oklch()` in `src/**` except `design/theme.css`; no Tailwind arbitrary values of colour or length (`bg-[#...]`, `p-[13px]`) outside an allowlist with a reason (arbitrary values: `scripts/check-arbitrary-values.ts`, `quality/ratchets/arbitrary-values.json`) |
 
 Existing rules (layer direction, server/client, cycles) keep their tests; the baseline file starts and stays empty. The Biome preset adds `noRestrictedImports`, `noPrivateImports`, `noImportCycles`, `noUndeclaredDependencies`; knip detects dead exports and files.
 
@@ -161,6 +161,8 @@ Allowlisted client islands (G6): `UserMenu`, `CommandPalette`, `RangePicker`, `F
 ## 8. Data and migrations
 
 `migrations/0001_access.sql`, `0002_runtime_grants_append_only_audit.sql` (runtime role gets `INSERT, SELECT` on the audit table, no `UPDATE/DELETE`; new columns `request_id`, `actor_hash`), `0003_invitation_limits.sql` (partial unique index for one pending invitation per email), `0004_sessions_view.sql` if needed. Runner `scripts/migrate.ts` records `schema_migrations`, uses an advisory lock, forward-only, N-1 compatible (expand/contract), executed as an explicit pre-deploy job gated by a fresh backup marker, never at container start. Tests: apply from empty and from N-1; idempotency; runtime role cannot `UPDATE/DELETE` audit.
+
+**As built (PBO-M4-5, [ADR 0016](../decisions/0016-versioned-migrations.md))**: the runner is `src/server/db/migrate.ts`, called by the unchanged deploy command `node scripts/auth-migrate.ts` (the image copies only that script, so a separate `scripts/migrate.ts` would have changed the vps-ops contract); `runtime-grants.sql` stays outside the ledger and is re-applied with `--project-grants`; `0003_invitation_limits.sql` and the fresh-backup-marker gate are not built yet.
 
 ## 9. ADRs to write (`docs/decisions/`, MADR 4 with Confirmation section)
 
