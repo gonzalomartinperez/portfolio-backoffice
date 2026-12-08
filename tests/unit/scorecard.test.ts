@@ -386,3 +386,31 @@ test("when the probes did not run, the probe axes carry a named gap", () => {
       axis,
     );
 });
+test("D4 reads CI duration against the baseline plus slack; report mode never regresses", () => {
+  const readings = {
+    code: {
+      p50Minutes: 9.5,
+      p95Minutes: 30,
+      budgetP50Minutes: 6,
+      budgetP95Minutes: 12,
+      withinBudget: false,
+    },
+  };
+  const base = { slackMinutes: 2, baseline: { code: { p50Minutes: 9.5, p95Minutes: 26.2 } } };
+  const input = { ciDuration: artifact({ readings }) };
+  const report = evaluate(input, { "ci-duration.json": { mode: "report", ...base } }, date);
+  assert.equal(reading(report, "ci-duration.code.p50Minutes").status, "pass");
+  assert.ok(!report.scorecard.axes.D4?.readings.some((item) => item.id.endsWith("p95Minutes")));
+  const gaps = report.scorecard.axes.D4?.gaps.map((gap) => gap.id) ?? [];
+  assert.ok(gaps.includes("ci-duration.code.p95Minutes"));
+  assert.ok(gaps.includes("ci-duration.code.budget"));
+  assert.equal(report.exitCode, 0);
+  const enforced = evaluate(input, { "ci-duration.json": { mode: "enforce", ...base } }, date);
+  assert.equal(reading(enforced, "ci-duration.code.p95Minutes").status, "regression");
+  assert.equal(enforced.exitCode, 1);
+});
+test("D4 and D1 keep a named gap when their evidence is not provided", () => {
+  const result = evaluate({}, {}, date);
+  assert.ok(result.scorecard.axes.D4?.gaps.some((gap) => gap.id === "ci-duration"));
+  assert.ok(result.scorecard.axes.D1?.gaps.some((gap) => gap.id === "probes"));
+});
