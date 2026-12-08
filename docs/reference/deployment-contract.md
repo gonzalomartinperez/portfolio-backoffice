@@ -258,6 +258,11 @@ purchased/provisioned and future owner activation is required. vps-ops/Coolify o
 production selection and execution; neither publication nor deployment is enabled.
 This policy does not relabel historical acceptance or replace runtime verification.
 
+Owner decision, 2026-12-07 (G7): for the image built from this repository the blocking
+Grype gate in source CI (`--only-fixed --fail-on high`, with dated ignores that carry a reason)
+replaces the word "advisory": a fixable high or critical finding fails the build. The
+paragraph above still describes deployment authority, which stays with the owner and vps-ops.
+
 ## Optional feedback summary
 
 See [rating semantics and compatibility](../explanation/feedback-and-improvement.md). The consumed
