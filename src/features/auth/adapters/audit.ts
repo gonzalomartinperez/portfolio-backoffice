@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { log } from "#server/log.ts";
 
 type AuditAction =
   | "invite"
@@ -86,7 +87,7 @@ export function createAuditTrail(pool: Pool, secret: string) {
       try {
         await insert(pool, event);
       } catch {
-        console.error("Backoffice audit write failed.");
+        log.error("audit write failed", { component: "audit" });
       }
     },
     async emailOf(userId: string): Promise<string | undefined> {
@@ -96,7 +97,7 @@ export function createAuditTrail(pool: Pool, secret: string) {
         ]);
         return result.rows[0]?.email;
       } catch {
-        console.error("Backoffice audit identity lookup failed.");
+        log.error("audit identity lookup failed", { component: "audit" });
         return undefined;
       }
     },
@@ -109,7 +110,7 @@ export function createAuditTrail(pool: Pool, secret: string) {
         );
         return Number(result.rows[0]?.total ?? 0) > 1;
       } catch {
-        console.error("Backoffice audit account lookup failed.");
+        log.error("audit account lookup failed", { component: "audit" });
         return false;
       }
     },

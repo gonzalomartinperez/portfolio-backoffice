@@ -1,0 +1,8 @@
+{
+  "$comment": "CSS Modules still in src/ (PBO-M4-7, ADR 0011). auth.module.css and button.module.css were replaced by Tailwind utilities and the shared primitives; the remaining three go with their routes in M5. The list may only shrink (scripts/check-tokens.ts). The master plan expected five files at this point; three is the measured count.",
+  "files": [
+    "src/features/analytics/presentation/metrics.module.css",
+    "src/features/analytics/presentation/report.module.css",
+    "src/features/operations/presentation/workbench.module.css"
+  ]
+}

@@ -61,6 +61,7 @@ test("G2: pages and routes reach protected data only through server/dal", () => 
     "../../server/build-info",
     "../../server/kit.ts",
     "../../server/auth/handler.ts",
+    "../../server/request-id.ts",
     "#server/dal/overview.ts",
   ])
     assert.deepEqual(layerOnly(page, `import { x } from "${specifier}";`), [], specifier);
@@ -89,6 +90,51 @@ test("G2 and G3 normalize dot segments, and the runtime handle has no side door"
       'import { x } from "#features/operations/../auth/presentation/sign-out";',
     ).includes("cross-feature presentation dependency"),
   );
+});
+
+test("G2: a page imports only entry and presentation modules of a feature", () => {
+  const page = "src/app/(operations)/page.tsx";
+  for (const specifier of [
+    "#features/auth/adapters/store.ts",
+    "#features/operations/application/read.ts",
+    "#features/operations/domain/models.ts",
+    "#features/operations/adapters/../application/read",
+    "../../features/operations/adapters/http",
+    "@/features/analytics/application/selection",
+  ])
+    assert.ok(
+      layerOnly(page, `import { x } from "${specifier}";`).includes("app feature dependency"),
+      specifier,
+    );
+  assert.ok(
+    layerOnly(page, 'const m = await import("#features/auth/adapters/store.ts");').includes(
+      "app feature dependency",
+    ),
+  );
+  for (const specifier of [
+    "#features/auth/entry.tsx",
+    "#features/operations/presentation/dashboard.tsx",
+    "../../features/analytics/presentation/report",
+  ])
+    assert.deepEqual(layerOnly(page, `import { x } from "${specifier}";`), [], specifier);
+});
+
+test("G2: a dynamic import or require with a non-literal specifier is flagged", () => {
+  const page = "src/app/(operations)/page.tsx";
+  for (const source of [
+    "const m = await import(name);",
+    'const m = await import("#features/" + name);',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: fixture source text
+    "const m = await import(`#features/${name}`);",
+    "const m = require(name);",
+    "const m = await import();",
+  ])
+    assert.ok(layerOnly(page, source).includes("non-literal dynamic import"), source);
+  for (const source of [
+    'const m = await import("#shared/ui/intl.ts");',
+    "const m = await import(`#shared/ui/intl.ts`);",
+  ])
+    assert.deepEqual(layerOnly(page, source), [], source);
 });
 
 test("climb evasions and dev dependencies are caught", () => {

@@ -1,0 +1,31 @@
+{
+  "duration": {
+    "$type": "duration",
+    "micro": {
+      "$value": "140ms"
+    },
+    "transition": {
+      "$value": "280ms",
+      "$description": "Upper bound for any state transition (PBO-M3 motion budget)."
+    },
+    "$description": "Shared structure tokens (DTCG). Mode-independent: durations, easing, radii. Parity values of src/app/style.css before the token pipeline (PBO-M4-7)."
+  },
+  "ease": {
+    "$type": "cubicBezier",
+    "out": {
+      "$value": "cubic-bezier(0.16, 1, 0.3, 1)"
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "sm": {
+      "$value": "6px"
+    },
+    "md": {
+      "$value": "12px"
+    },
+    "lg": {
+      "$value": "20px"
+    }
+  }
+}

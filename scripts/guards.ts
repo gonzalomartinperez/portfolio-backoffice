@@ -32,12 +32,13 @@ export const CLIENT_COMPONENTS: readonly string[] = [
 ];
 
 // G2: what a page or route may import from src/server besides the DAL. These expose no protected
-// data: typed settings, build metadata, the kit switch, the auth route body and the request
-// helpers (locale, theme, readiness) of auth/session, whose runtime handle stays off limits.
+// data: typed settings, build metadata, the kit switch, the auth route body, the request-id
+// logger and the request helpers (locale, theme, readiness) of auth/session, whose runtime handle stays off limits.
 const APP_SERVER_ALLOWED = [
   "src/server/env",
   "src/server/build-info",
   "src/server/kit",
+  "src/server/request-id",
   "src/server/auth/handler",
 ];
 const APP_SESSION_HELPERS = "src/server/auth/session";
@@ -174,16 +175,26 @@ function resolveInternal(file: string, specifier: string): string | null {
 const within = (target: string, directory: string) =>
   target === directory || target.startsWith(`${directory}/`);
 
+// A page reaches a feature only through its entry or presentation modules; adapters, application
+// and domain stay behind the DAL.
+function appFeatureError(target: string): string[] {
+  const layer = featureOf(target)?.layer ?? "";
+  return layer === "presentation" || /^entry(\.|$)/.test(layer) ? [] : ["app feature dependency"];
+}
+
+function appServerError(target: string, names: string[] | null): string[] {
+  if (within(target, "src/server/dal") || APP_SERVER_ALLOWED.includes(target)) return [];
+  if (target === APP_SESSION_HELPERS && names && !names.includes(RUNTIME_HANDLE)) return [];
+  return ["app server dependency"];
+}
+
 function appErrors(imports: Import[], file: string): string[] {
-  const errors: string[] = [];
-  for (const { specifier, names } of imports) {
+  return imports.flatMap(({ specifier, names }) => {
     const target = resolveInternal(file, specifier);
-    if (!target || !within(target, "src/server")) continue;
-    if (within(target, "src/server/dal") || APP_SERVER_ALLOWED.includes(target)) continue;
-    if (target === APP_SESSION_HELPERS && names && !names.includes(RUNTIME_HANDLE)) continue;
-    errors.push("app server dependency");
-  }
-  return errors;
+    if (!target) return [];
+    if (within(target, "src/features")) return appFeatureError(target);
+    return within(target, "src/server") ? appServerError(target, names) : [];
+  });
 }
 
 function featureOf(target: string): { feature: string; layer: string } | null {
@@ -251,6 +262,28 @@ function climbErrors(imports: Import[], file: string): string[] {
   );
 }
 
+// An import() or require() whose specifier is not a string literal hides its target from every
+// rule above, so it is refused outright.
+const isLoader = (node: ts.CallExpression): boolean =>
+  node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+  (ts.isIdentifier(node.expression) && node.expression.text === "require");
+
+function dynamicImportErrors(tree: ts.SourceFile): string[] {
+  const errors: string[] = [];
+  const visit = (node: ts.Node) => {
+    const [argument] = ts.isCallExpression(node) ? node.arguments : [];
+    if (
+      ts.isCallExpression(node) &&
+      isLoader(node) &&
+      !(argument && ts.isStringLiteralLike(argument))
+    )
+      errors.push("non-literal dynamic import");
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return errors;
+}
+
 function layerErrors(imports: Import[], relative: string): string[] {
   const [, area, feature, layer] = relative.split("/");
   const errors: string[] = [];
@@ -273,6 +306,7 @@ export function guardErrors(file: string, source: string): string[] {
     ...packageErrors(imports, relative),
     ...layerErrors(imports, relative),
     ...climbErrors(imports, relative),
+    ...dynamicImportErrors(tree),
   ];
   if (hasClientDirective(tree) && !CLIENT_COMPONENTS.includes(relative))
     errors.push("client component not allowlisted");
@@ -295,7 +329,8 @@ const LITERAL = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b|\b(?:rgba
 export function tokenLiterals(sources: Record<string, string>): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const [file, source] of Object.entries(sources)) {
-    if (!/\.(?:css|tsx?)$/.test(file)) continue;
+    // src/design/ holds the generated token files (ADR 0012): colour literals belong there.
+    if (!/\.(?:css|tsx?)$/.test(file) || file.startsWith("src/design/")) continue;
     const count = (source.match(LITERAL) ?? []).length;
     if (count > 0) counts[file] = count;
   }

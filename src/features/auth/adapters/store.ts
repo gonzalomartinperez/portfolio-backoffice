@@ -38,6 +38,51 @@ async function applyRevocation(
   return result.rows[0]?.user_id;
 }
 
+type Admission =
+  | { kind: "denied" }
+  | { kind: "present" }
+  | { kind: "admitted"; email: string; role: "owner" | "viewer" };
+
+/** Consumes the invitation addressed to this email; false when it is unusable. */
+async function consumeInvitation(
+  client: PoolClient,
+  token: string,
+  email: string,
+): Promise<boolean> {
+  const invite = await client.query(
+    "UPDATE backoffice_invitation SET consumed_at=now() WHERE token_hash=$1 AND email=$2 AND expires_at>now() AND consumed_at IS NULL AND revoked_at IS NULL RETURNING id",
+    [digest(token), email.toLowerCase()],
+  );
+  return invite.rowCount === 1;
+}
+
+/** Decides, inside the open transaction, whether the user may be admitted and as what. */
+async function decideAdmission(
+  client: PoolClient,
+  userId: string,
+  token: string | null,
+  ownerEmail: string,
+): Promise<Admission> {
+  const user = await client.query<{
+    email: string;
+    emailVerified: boolean;
+  }>('SELECT email, "emailVerified" FROM "user" WHERE id=$1 FOR UPDATE', [userId]);
+  const identity = user.rows[0];
+  if (!identity?.emailVerified) return { kind: "denied" };
+  const existing = await client.query<{
+    role: string;
+    revoked_at: Date | null;
+  }>("SELECT role, revoked_at FROM backoffice_member WHERE user_id=$1", [userId]);
+  if (existing.rows[0] && !existing.rows[0].revoked_at) return { kind: "present" };
+  if (identity.email.toLowerCase() === ownerEmail) {
+    return { kind: "admitted", email: identity.email, role: "owner" };
+  }
+  if (!token || !(await consumeInvitation(client, token, identity.email))) {
+    return { kind: "denied" };
+  }
+  return { kind: "admitted", email: identity.email, role: "viewer" };
+}
+
 export function createAccessStore(pool: Pool, ownerEmail: string, audit: AuditTrail) {
   async function admitInTransaction(
     userId: string,
@@ -47,47 +92,24 @@ export function createAccessStore(pool: Pool, ownerEmail: string, audit: AuditTr
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      const user = await client.query<{
-        email: string;
-        emailVerified: boolean;
-      }>('SELECT email, "emailVerified" FROM "user" WHERE id=$1 FOR UPDATE', [userId]);
-      const identity = user.rows[0];
-      if (!identity?.emailVerified) {
+      const decision = await decideAdmission(client, userId, token, ownerEmail);
+      if (decision.kind === "denied") {
         await client.query("ROLLBACK");
         return false;
       }
-      const existing = await client.query<{
-        role: string;
-        revoked_at: Date | null;
-      }>("SELECT role, revoked_at FROM backoffice_member WHERE user_id=$1", [userId]);
-      if (existing.rows[0] && !existing.rows[0].revoked_at) {
+      if (decision.kind === "present") {
         await client.query("COMMIT");
         return true;
       }
-      const isOwner = identity.email.toLowerCase() === ownerEmail;
-      if (!isOwner) {
-        if (!token) {
-          await client.query("ROLLBACK");
-          return false;
-        }
-        const invite = await client.query(
-          "UPDATE backoffice_invitation SET consumed_at=now() WHERE token_hash=$1 AND email=$2 AND expires_at>now() AND consumed_at IS NULL AND revoked_at IS NULL RETURNING id",
-          [digest(token), identity.email.toLowerCase()],
-        );
-        if (invite.rowCount !== 1) {
-          await client.query("ROLLBACK");
-          return false;
-        }
-      }
       await client.query(
         "INSERT INTO backoffice_member(user_id,role) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET role=EXCLUDED.role,revoked_at=NULL",
-        [userId, isOwner ? "owner" : "viewer"],
+        [userId, decision.role],
       );
       await audit.record(client, {
         action: "admission",
         subjectId: userId,
         actorId: userId,
-        identity: { email: identity.email },
+        identity: { email: decision.email },
         requestId,
       });
       await client.query("COMMIT");

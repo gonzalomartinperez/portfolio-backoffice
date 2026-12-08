@@ -1,70 +1,241 @@
 import assert from "node:assert/strict";
 import { Pool } from "pg";
 import { test, vi } from "vitest";
+import { configuredLevel, formatLine, log, redact, redactString } from "../../src/server/log.ts";
 import { authEnv } from "../security/auth-harness.ts";
 import { read, sourceFiles } from "../security/source-tree.ts";
 
-// Skeleton: no structured logger exists yet, so the only log sink is console.* in src/. The rule
-// is strict on purpose: a call may pass only string literals, so no variable (email, token, IP,
-// SQL text, error object) can reach a log line. EXTENSION POINT: when the structured logger
-// arrives (master plan testing.md section 2, Observability), replace `sinks` with its allowlist
-// of fields and add the request-id propagation check next to the behavior test below.
-// Known limits: aliases of other sinks (a `log = process.stderr` binding), template literals built
-// from literals and dynamic `import()` of a logger are not detected; reviewers own those.
-const sinkPattern = /\b(?:console\.\w+|process\.std(?:out|err)\.write)\s*\(/g;
-const loggerImport = /from\s+["'][^"']*(?:logger|pino|winston|bunyan|debug)["']/;
-const sensitiveText =
-  /@|token|bearer|secret|password|cookie|\b(?:select|insert|update|delete)\b.*\b(?:from|into|set)\b|\b\d{1,3}(?:\.\d{1,3}){3}\b/i;
+const sentinels = [
+  "owner@example.test",
+  "sentinel-token-0123456789abcdef0123456789abcdef",
+  // Built at runtime so the secret scanner does not mistake these synthetic fixtures for secrets.
+  ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0In0", "c2lnbmF0dXJl"].join("."),
+  "postgres://owner:hunter2pass@db.internal:5432/backoffice",
+  "Bearer abc.def-ghi_jkl",
+  `${["better-auth", "session_token"].join(".")}=abcdef0123456789abcdef0123456789; Path=/`,
+  "0123456789abcdef0123456789abcdef",
+];
 
-function callArguments(source: string, open: number): string {
-  let depth = 0;
-  for (let index = open; index < source.length; index++) {
-    if (source[index] === "(") depth++;
-    if (source[index] === ")" && --depth === 0) return source.slice(open + 1, index);
-  }
-  throw new Error("unbalanced call");
+function lineWith(fields: Record<string, unknown>, msg = "event") {
+  return formatLine("info", msg, fields, new Date("2026-12-05T00:00:00.000Z"));
 }
 
-function sinks() {
-  return sourceFiles().flatMap((file) => {
-    const source = read(file);
-    assert.doesNotMatch(source, loggerImport, `${file}: new logger needs the extension point`);
-    return [...source.matchAll(sinkPattern)].map((match) => ({
-      file,
-      call: match[0],
-      args: callArguments(source, (match.index ?? 0) + match[0].length - 1).trim(),
-    }));
+test("a line is single-line JSON with timestamp, level, msg and request_id", () => {
+  const line = lineWith({ request_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", status: 200 });
+  assert.equal(line.includes("\n"), false);
+  assert.deepEqual(JSON.parse(line), {
+    timestamp: "2026-12-05T00:00:00.000Z",
+    level: "info",
+    msg: "event",
+    request_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    status: 200,
   });
-}
+});
 
-test("log calls in src/ pass only static literals free of emails, tokens, IPs and SQL", () => {
-  const found = sinks();
-  assert.deepEqual(
-    found.map(({ file, call }) => `${file} ${call}`),
-    [
-      "src/features/auth/adapters/audit.ts console.error(",
-      "src/features/auth/adapters/audit.ts console.error(",
-      "src/features/auth/adapters/audit.ts console.error(",
-      "src/server/auth/runtime.ts console.error(",
-    ],
-    "a new log call needs review: add it here only with literal-only arguments",
+test("caller fields cannot override timestamp, level or msg", () => {
+  const parsed = JSON.parse(lineWith({ level: "debug", msg: "x", timestamp: "y" }));
+  assert.equal(parsed.level, "info");
+  assert.equal(parsed.msg, "event");
+  assert.equal(parsed.timestamp, "2026-12-05T00:00:00.000Z");
+});
+
+test("values under sensitive keys are redacted whatever they hold", () => {
+  const parsed = JSON.parse(
+    lineWith({
+      email: "x",
+      userEmail: 1,
+      token: { nested: "a" },
+      Cookie: "a=b",
+      "set-cookie": "a=b",
+      client_secret: "s",
+      password: "p",
+      authorization: "a",
+      sessionId: "s",
+      databaseUrl: "u",
+      apiKey: "k",
+      invitation_token: "t",
+      status: 200,
+    }),
   );
-  for (const { file, args } of found) {
-    assert.match(args, /^"[^"$\\]*"$/, `${file}: log arguments must be one plain string literal`);
-    assert.doesNotMatch(args, sensitiveText, `${file}: sensitive text in log literal`);
+  for (const key of Object.keys(parsed).filter(
+    (k) => !["timestamp", "level", "msg", "status"].includes(k),
+  ))
+    assert.equal(parsed[key], "[redacted]", key);
+  assert.equal(parsed.status, 200);
+});
+
+test("secret-looking values are removed by pattern in any field, nesting or message", () => {
+  for (const sentinel of sentinels) {
+    const line = lineWith(
+      { note: `failed for ${sentinel} twice`, deep: { list: [{ detail: sentinel }] } },
+      `lookup ${sentinel}`,
+    );
+    for (const part of [
+      "owner@example.test",
+      "hunter2pass",
+      "sentinel-token",
+      "c2lnbmF0dXJl",
+      "abc.def-ghi_jkl",
+      "abcdef0123456789abcdef01",
+    ])
+      assert.equal(line.includes(part), false, `${part} leaked from ${sentinel}`);
   }
 });
 
-test("no console reference in src/ hides from the direct-call scan", () => {
-  // Counts every `console` token, so `console["error"]`, `const { error } = console` and
-  // `console.error.bind(...)`-style aliases exceed the number of matched `console.x(` calls.
-  const all = sourceFiles().map(read);
-  const tokens = all.reduce((sum, source) => sum + (source.match(/\bconsole\b/g)?.length ?? 0), 0);
-  const direct = all.reduce(
-    (sum, source) => sum + (source.match(/\bconsole\.\w+\s*\(/g)?.length ?? 0),
-    0,
+test("bypass attempts found in review stay redacted", () => {
+  const attempts = [
+    "Authorization: Basic dXNlcjpwYXNzd29yZA==",
+    '{"token":"abc12345","password": "hunter2"}',
+    "pass=hunter2 passwd=hunter2 secret_key=abcd1234",
+    'x_token="abcdefghijklmnopqrstuvwxyz"',
+    "session ABCDEFGHIJKLMNOPQRSTUVWXYZ012345",
+    ["sk", "live", "51Habcdefghijklmnopqrstu"].join("_"),
+    "owner%40example.test and josé@exämple.test",
+    "postgres://u:pa/ss@db.internal/x and postgres://u:p@ss@db/x",
+  ];
+  for (const attempt of attempts) {
+    const out = redactString(attempt);
+    for (const leaked of [
+      "dXNlcjpwYXNzd29yZA",
+      "abc12345",
+      "hunter2",
+      "abcd1234",
+      "abcdefghijkl",
+      "ABCDEFGHIJKLMNOP",
+      "sk_live",
+      "example.test",
+      "exämple",
+      "pa/ss",
+      "p@ss",
+    ])
+      assert.equal(out.includes(leaked), false, `${leaked} leaked from ${attempt}`);
+  }
+});
+
+test("identity fields, binary data and oversized structures are contained", () => {
+  const parsed = JSON.parse(
+    lineWith({
+      phone: "+5491122334455",
+      ip: "203.0.113.9",
+      headers: { "X-Auth": "abc", jwtValue: "x" },
+      body: Buffer.from("hunter2"),
+      many: Array.from({ length: 500 }, (_, index) => index),
+    }),
   );
-  assert.equal(tokens, direct);
+  assert.equal(parsed.phone, "[redacted]");
+  assert.equal(parsed.ip, "[redacted]");
+  assert.deepEqual(parsed.headers, { "X-Auth": "[redacted]", jwtValue: "[redacted]" });
+  assert.equal(parsed.body, "[binary 7 bytes]");
+  assert.equal(parsed.many.length, 51);
+});
+
+test("a shared reference is logged twice, a throwing getter never throws", () => {
+  const shared = { value: 1 };
+  assert.deepEqual(redact({ a: shared, b: shared }), { a: { value: 1 }, b: { value: 1 } });
+  const hostile = {};
+  Object.defineProperty(hostile, "x", {
+    enumerable: true,
+    get() {
+      throw new Error("boom");
+    },
+  });
+  const line = lineWith({ hostile });
+  assert.equal(JSON.parse(line).log_error, true);
+  vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  assert.doesNotThrow(() => log.error("failing", { hostile }));
+});
+
+test("redaction time is bounded for pathological input", () => {
+  const started = performance.now();
+  for (const input of [
+    "a".repeat(100_000),
+    `${"a.".repeat(50_000)}`,
+    `a@${"a-".repeat(30_000)}`,
+    `${"a".repeat(50_000)}://`,
+  ])
+    redactString(input);
+  assert.ok(performance.now() - started < 1000);
+});
+
+test("the request id keeps its value, a forged one does not", () => {
+  const id = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+  assert.equal(JSON.parse(lineWith({ request_id: id })).request_id, id);
+  assert.equal(JSON.parse(lineWith({ request_id: "owner@example.test" })).request_id, "[redacted]");
+});
+
+test("an Error is logged by name only, never its message, stack or cause", () => {
+  const error = new TypeError("password authentication failed for owner@example.test");
+  const line = lineWith({ err: error });
+  assert.deepEqual(JSON.parse(line).err, { name: "TypeError" });
+  assert.equal(line.includes("owner@example.test"), false);
+});
+
+test("odd values do not throw: cycles, bigint, functions, deep nesting, invalid dates", () => {
+  const cyclic: Record<string, unknown> = {};
+  cyclic.self = cyclic;
+  assert.doesNotThrow(() =>
+    lineWith({
+      cyclic,
+      big: BigInt(10),
+      fn: () => 1,
+      date: new Date("nope"),
+      deep: { a: { b: { c: { d: { e: { f: 1 } } } } } },
+    }),
+  );
+  assert.equal(redact(BigInt(10)), "10");
+  assert.equal(redact(undefined), undefined);
+});
+
+test("ordinary operational fields survive redaction", () => {
+  const safe = {
+    route: "/api/ready",
+    status_code: 503,
+    duration_ms: 12,
+    request_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  };
+  assert.deepEqual(redact(safe), safe);
+  assert.equal(redactString("database connection interrupted"), "database connection interrupted");
+});
+
+test("long strings are truncated", () => {
+  assert.ok(redactString("a ".repeat(1000)).length < 600);
+});
+
+test("level filtering follows LOG_LEVEL and defaults to info", () => {
+  assert.equal(configuredLevel(undefined), "info");
+  assert.equal(configuredLevel("nonsense"), "info");
+  assert.equal(configuredLevel("DEBUG"), "debug");
+  const out = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  vi.stubEnv("LOG_LEVEL", "warn");
+  log.info("quiet");
+  log.warn("loud");
+  log.error("loudest");
+  assert.equal(out.mock.calls.length, 0);
+  assert.equal(err.mock.calls.length, 2);
+});
+
+test("child loggers bind fields and write info to stdout, errors to stderr", () => {
+  const out = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  const bound = log.child({ request_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7" });
+  bound.info("hello", { email: "owner@example.test" });
+  bound.error("boom");
+  const info = JSON.parse(String(out.mock.calls[0]?.[0]));
+  assert.equal(info.request_id, "7c9e6679-7425-40de-944b-e07fc1f90ae7");
+  assert.equal(info.email, "[redacted]");
+  assert.equal(JSON.parse(String(err.mock.calls[0]?.[0])).level, "error");
+});
+
+test("src/server/log.ts is the only log sink under src/", () => {
+  const loggerImport = /from\s+["'][^"']*(?:pino|winston|bunyan|debug)["']/;
+  assert.deepEqual(
+    sourceFiles().filter((file) => loggerImport.test(read(file))),
+    [],
+  );
+  const sinkPattern = /\b(?:console\b|process\s*(?:\.|\[\s*["'])\s*std(?:out|err)\b)/;
+  const sinks = sourceFiles().filter((file) => sinkPattern.test(read(file)));
+  assert.deepEqual(sinks, ["src/server/log.ts"]);
 });
 
 test("a database error emitted on the pool is logged without its message or the connection URL", async () => {
@@ -72,8 +243,7 @@ test("a database error emitted on the pool is logged without its message or the 
   const { createAuthRuntime } = await import("../../src/server/auth/runtime.ts");
   const { readAuthConfiguration } = await import("../../src/server/auth/config.ts");
   const pool = new Pool({ connectionString: authEnv.BACKOFFICE_DATABASE_URL });
-  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-  // A real Pool that never connects: only its "error" listener matters here.
+  const written = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
   createAuthRuntime(readAuthConfiguration(authEnv), pool);
   pool.emit(
     "error",
@@ -81,6 +251,13 @@ test("a database error emitted on the pool is logged without its message or the 
       "password authentication failed for user owner@example.test at 203.0.113.9 SELECT * FROM session WHERE token='sentinel'",
     ),
   );
-  assert.deepEqual(logged.mock.calls, [["Backoffice database connection interrupted."]]);
+  assert.equal(written.mock.calls.length, 1);
+  const line = String(written.mock.calls[0]?.[0]);
+  assert.deepEqual(
+    { level: JSON.parse(line).level, msg: JSON.parse(line).msg },
+    { level: "error", msg: "database connection interrupted" },
+  );
+  for (const leaked of ["owner@example.test", "203.0.113.9", "sentinel", "SELECT"])
+    assert.equal(line.includes(leaked), false);
   await pool.end();
 });

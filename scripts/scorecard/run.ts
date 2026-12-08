@@ -12,6 +12,7 @@ import {
 } from "../check-static-ratchets.ts";
 import { compareToBaseline, measureTheme } from "../check-tokens.ts";
 import { errorMessage, field, list, record, text } from "../json.ts";
+import { measureEvidence, type Probe, staleArtifacts } from "./evidence.ts";
 
 const names = {
   D1: "Architecture",
@@ -42,6 +43,8 @@ type Inputs = Partial<
   Record<"coverage" | "mutation" | "flaky" | "bundle" | "lighthouse" | "a11y", Artifact>
 > & {
   static?: Measured;
+  probes?: Probe[];
+  provenance?: Record<string, string>;
   contrast?: number;
   commit?: string;
   runUrl?: string;
@@ -62,10 +65,17 @@ const roadmapGaps: Partial<Record<Axis, string>> = {
   D2: "Lint/type counts arrive with the full scorecard in PBO-M2-11 part 2",
   D3: "Diff coverage and integration evidence arrive in PBO-M2-11 part 2",
   D4: "CI duration evidence arrives in PBO-M2-11 part 2",
-  D5: "Security scan aggregation arrives in PBO-M2-11 part 2",
-  D7: "Structured logs arrive in M4; live SLO evidence arrives at MV",
-  D8: "Documentation checks arrive in PBO-M3-9",
+  D5: "CodeQL, zizmor and image-scan aggregation is not automated yet",
+  D7: "Live SLO evidence arrives at MV",
 };
+const artifactAxis = {
+  coverage: "D3",
+  mutation: "D3",
+  flaky: "D3",
+  bundle: "D6",
+  lighthouse: "D6",
+  a11y: "P3",
+} as const;
 
 function number(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
@@ -317,9 +327,46 @@ function warnAges(c: Collector, ratchets: Ratchets, today: number) {
   }
 }
 
-export function evaluate(inputs: Inputs, ratchets: Ratchets, date: string) {
+function probeReadings(c: Collector, probes: readonly Probe[] | undefined) {
+  if (probes === undefined) {
+    for (const axis of ["D5", "D7", "D8"] as const)
+      c.gap(axis, "probes", "evidence probes did not run");
+    return;
+  }
+  for (const probe of probes) {
+    if (probe.failures === null) c.gap(probe.axis, probe.id, probe.reason ?? "not measured");
+    else c.add(probe.axis, probe.id, probe.failures, 0, "lower", probe.source);
+  }
+}
+/** Drops artifacts that are not from the evaluated commit and records each as a regression. */
+function sameCommitGate(c: Collector, inputs: Inputs): Inputs {
+  const keys = Object.keys(artifactAxis) as (keyof typeof artifactAxis)[];
+  const present = keys.filter((key) => inputs[key] !== undefined);
+  const stale = staleArtifacts(present, inputs.commit, inputs.provenance);
+  const kept: Inputs = { ...inputs };
+  for (const key of stale) {
+    delete kept[key as keyof typeof artifactAxis];
+    c.add(
+      artifactAxis[key as keyof typeof artifactAxis],
+      `${key}.evidence-commit`,
+      1,
+      0,
+      "lower",
+      inputs[key as keyof typeof artifactAxis]?.source ?? key,
+    );
+    c.gap(
+      artifactAxis[key as keyof typeof artifactAxis],
+      key,
+      "artifact is not from the evaluated commit",
+    );
+  }
+  return kept;
+}
+
+export function evaluate(measured: Inputs, ratchets: Ratchets, date: string) {
   const c = collector();
   const { axes } = c;
+  const inputs = sameCommitGate(c, measured);
   for (const [id, reason] of Object.entries(roadmapGaps)) {
     if (id in names) axes[id]?.gaps.push({ id: "roadmap", reason });
   }
@@ -329,6 +376,7 @@ export function evaluate(inputs: Inputs, ratchets: Ratchets, date: string) {
   mutationReading(c, inputs, ratchets);
   countReadings(c, inputs);
   routeReadings(c, inputs, ratchets);
+  probeReadings(c, inputs.probes);
   const scores = judgementReadings(axes, ratchets);
   const judgement = ratchets["scorecard.json"];
   warnAges(c, ratchets, dateValue(date));
@@ -371,6 +419,7 @@ const flags = [
   "commit",
   "run-url",
   "date",
+  "provenance",
 ];
 const usage = `Usage: node scripts/scorecard/run.ts ${flags.map((flag) => `[--${flag} <value>]`).join(" ")}`;
 export function parseArgs(args: string[]): Record<string, string> {
@@ -428,12 +477,27 @@ function measureStatic(inputs: Inputs, root: string) {
     console.error("Static tool spawn unavailable; using committed ratchet values.");
   }
 }
+function measureProbes(inputs: Inputs, root: string) {
+  try {
+    inputs.probes = measureEvidence(root);
+  } catch (error) {
+    const code = field(error, "code");
+    if (process.env.CI !== undefined || (code !== "EPERM" && code !== "ENOENT")) throw error;
+    console.error("Evidence probes unavailable; the axes keep their gaps.");
+  }
+}
 function readRatchets(cwd: string): Ratchets {
   const ratchets: Ratchets = {};
   const directory = path.join(cwd, "quality/ratchets");
   for (const file of readdirSync(directory).filter((name) => name.endsWith(".json")))
     ratchets[file] = readJson(path.join(directory, file));
   return ratchets;
+}
+
+function provenance(file: string): Record<string, string> {
+  if (!existsSync(file)) throw new Error("--provenance file does not exist");
+  const entries = Object.entries(record(readJson(file)));
+  return Object.fromEntries(entries.map(([key, value]) => [key, text(value)]));
 }
 
 async function readInputs(options: ReturnType<typeof parseArgs>, cwd: string): Promise<Inputs> {
@@ -443,6 +507,7 @@ async function readInputs(options: ReturnType<typeof parseArgs>, cwd: string): P
       (await promisify(execFile)("git", ["rev-parse", "HEAD"], { cwd })).stdout.trim(),
   };
   if (options["run-url"]) inputs.runUrl = options["run-url"];
+  if (options.provenance) inputs.provenance = provenance(path.resolve(cwd, options.provenance));
   for (const key of ["coverage", "mutation", "flaky", "bundle", "lighthouse", "a11y"] as const) {
     const source = options[key];
     if (!source) continue;
@@ -459,7 +524,8 @@ export async function main(args: string[], cwd = process.cwd()): Promise<number>
     const ratchets = readRatchets(cwd);
     const inputs = await readInputs(options, cwd);
     measureStatic(inputs, cwd);
-    const css = readFileSync(path.join(cwd, "src/app/style.css"), "utf8");
+    measureProbes(inputs, cwd);
+    const css = readFileSync(path.join(cwd, "src/design/theme.css"), "utf8");
     inputs.contrast = (["dark", "light"] as const).reduce(
       (count, theme) =>
         count +

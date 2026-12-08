@@ -1,241 +1,214 @@
+import { compileContract } from "#shared/http/contract-validator.ts";
 import schema from "../../../../contracts/assistant-api/product-analytics-v2.schema.json" with {
   type: "json",
 };
 import type { components } from "../../../../contracts/assistant-api/product-analytics-v2.types";
-import { eventNames, productTargets, sections, validSemanticDimensions } from "../domain/models.ts";
-import {
-  eventLocales,
-  type ProductReport,
-  type ReportSelection,
-  regionsFor,
-  reportPeriods,
-  reportViewports,
-} from "../domain/report.ts";
+import { sections, validSemanticDimensions } from "../domain/models.ts";
+import { type ProductReport, type ReportSelection, regionsFor } from "../domain/report.ts";
 import { calendarWindow } from "./calendar.ts";
-import { day, integer, member, object, rows, timestamp, unique } from "./report-values.ts";
+import { day, timestamp, unique } from "./report-values.ts";
 
-type WireCountry = components["schemas"]["ReportCountry"]["country"];
-function knownCountry(value: unknown): value is WireCountry {
+type Wire = components["schemas"]["ProductReportSnapshot"];
+
+// Structure, closed objects, enums, bounds and the fixed header values come from the committed
+// schema. `date` and `date-time` formats are checked by `day` and `timestamp` below, which also
+// reject impossible calendar dates and clock values.
+const conforms = compileContract(schema, {
+  requireAll: true,
+  deferFormats: ["date", "date-time"],
+});
+
+function fail(message: string): never {
+  throw new Error(message);
+}
+
+function sameSelection(wire: Wire["selection"], expected: ReportSelection): boolean {
   return (
-    typeof value === "string" &&
-    schema.$defs.ReportCountry.properties.country.enum.some((country) => country === value)
+    wire.period === expected.period &&
+    wire.offset === expected.offset &&
+    wire.section === expected.section &&
+    wire.region_id === expected.region &&
+    wire.viewport === expected.viewport &&
+    wire.locale === expected.eventLocale
   );
 }
-function counts(value: unknown) {
-  const row = object(value, ["page_views", "public_clicks", "section_exposures"]);
-  return {
-    views: integer(row.page_views),
-    clicks: integer(row.public_clicks),
-    exposures: integer(row.section_exposures),
-  };
-}
-export function parseProductReport(value: unknown, expected: ReportSelection): ProductReport {
-  const root = object(value, [
-    "schema_version",
-    "project",
-    "timezone",
-    "retention_days",
-    "grid_size",
-    "minimum_bucket",
-    "coverage",
-    "country_collection",
-    "layout_revision",
-    "selection",
-    "window",
-    "generated_at",
-    "first_observed_at",
-    "last_observed_at",
-    "totals",
-    "daily",
-    "countries",
-    "sections",
-    "regions",
-    "cells",
-    "actions",
-    "selected_region_exposures",
-    "suppressed_cell_clicks",
-  ]);
+
+function checkWindow(root: Wire, selection: ReportSelection, generatedAt: string) {
+  const start = day(root.window.start);
+  const end = day(root.window.end);
+  if (start >= end || (Date.parse(end) - Date.parse(start)) / 86400000 > 31)
+    fail("Invalid calendar window");
+  const firstObservedAt = timestamp(root.first_observed_at);
+  const lastObservedAt = timestamp(root.last_observed_at);
   if (
-    root.schema_version !== 2 ||
-    root.project !== "portfolio" ||
-    root.timezone !== "UTC" ||
-    root.retention_days !== 93 ||
-    root.grid_size !== 8 ||
-    root.minimum_bucket !== 3 ||
-    root.coverage !== "received_events_only" ||
-    root.layout_revision !== "portfolio-v1"
-  )
-    throw new Error("Invalid aggregate contract");
-  const rawSelection = object(root.selection, [
-    "period",
-    "offset",
-    "section",
-    "region_id",
-    "viewport",
-    "locale",
-  ]);
-  const section = member(sections, rawSelection.section);
-  const offset = integer(rawSelection.offset, 0, 2);
-  if (offset !== 0 && offset !== 1 && offset !== 2) throw new Error("Invalid calendar offset");
-  const wireSelection: components["schemas"]["ReportSelection"] = {
-    period: member(reportPeriods, rawSelection.period),
-    offset,
-    section,
-    region_id: member(regionsFor(section), rawSelection.region_id),
-    viewport: member(reportViewports, rawSelection.viewport),
-    locale: member(eventLocales, rawSelection.locale),
-  };
-  const selection: ReportSelection = {
-    period: wireSelection.period,
-    offset,
-    section,
-    region: wireSelection.region_id,
-    viewport: wireSelection.viewport,
-    eventLocale: wireSelection.locale,
-  };
-  if (
-    selection.period !== expected.period ||
-    selection.offset !== expected.offset ||
-    selection.section !== expected.section ||
-    selection.region !== expected.region ||
-    selection.viewport !== expected.viewport ||
-    selection.eventLocale !== expected.eventLocale
-  )
-    throw new Error("Unexpected aggregate selection");
-  const rawWindow = object(root.window, ["start", "end", "partial"]);
-  const start = day(rawWindow.start),
-    end = day(rawWindow.end);
-  if (
-    start >= end ||
-    (Date.parse(end) - Date.parse(start)) / 86400000 > 31 ||
-    typeof rawWindow.partial !== "boolean"
-  )
-    throw new Error("Invalid calendar window");
-  const generatedAt = timestamp(root.generated_at);
-  const firstObservedAt = timestamp(root.first_observed_at),
-    lastObservedAt = timestamp(root.last_observed_at);
-  if (
-    !generatedAt ||
     (firstObservedAt === null) !== (lastObservedAt === null) ||
     (firstObservedAt &&
       lastObservedAt &&
       (Date.parse(firstObservedAt) > Date.parse(lastObservedAt) ||
         Date.parse(lastObservedAt) > Date.parse(generatedAt)))
   )
-    throw new Error("Invalid observation timeline");
+    fail("Invalid observation timeline");
   const calendar = calendarWindow(generatedAt, selection.period, selection.offset);
-  if (start !== calendar.start || end !== calendar.end || rawWindow.partial !== calendar.partial)
-    throw new Error("Unexpected calendar window");
-  const observedDay = new Date(generatedAt).toISOString().slice(0, 10);
-  const totals = counts(root.totals);
-  const days = unique(
-    rows(root.daily, 31).map((value) => {
-      const row = object(value, ["day", "count"]);
+  if (start !== calendar.start || end !== calendar.end || root.window.partial !== calendar.partial)
+    fail("Unexpected calendar window");
+  return { start, end, firstObservedAt, lastObservedAt };
+}
+
+function checkTotals(parts: {
+  totals: ProductReport["totals"];
+  days: ProductReport["days"];
+  countries: ProductReport["countries"];
+  sections: ProductReport["sections"];
+  actions: ProductReport["actions"];
+}) {
+  const { totals, days, countries, actions } = parts;
+  const sum = <T>(rows: T[], pick: (row: T) => number) =>
+    rows.reduce((total, row) => total + pick(row), 0);
+  if (
+    sum(days, (row) => row.views) !== totals.views ||
+    sum(countries, (row) => row.views) !== totals.views ||
+    sum(parts.sections, (row) => row.views) !== totals.views ||
+    sum(parts.sections, (row) => row.clicks) !== totals.clicks ||
+    sum(parts.sections, (row) => row.exposures) !== totals.exposures ||
+    totals.views + totals.clicks + totals.exposures + sum(actions, (row) => row.count) > 310000
+  )
+    fail("Inconsistent aggregate totals");
+}
+
+function readSelection(root: Wire, expected: ReportSelection): ReportSelection {
+  const selection: ReportSelection = {
+    period: root.selection.period,
+    offset: root.selection.offset as 0 | 1 | 2,
+    section: root.selection.section,
+    region: root.selection.region_id as ReportSelection["region"],
+    viewport: root.selection.viewport,
+    eventLocale: root.selection.locale,
+  };
+  if (!regionsFor(selection.section).includes(selection.region))
+    fail("Invalid aggregate dimension");
+  if (!sameSelection(root.selection, expected)) fail("Unexpected aggregate selection");
+  return selection;
+}
+
+function readDays(root: Wire, start: string, end: string, observedDay: string) {
+  return unique(
+    root.daily.map((row) => {
       const date = day(row.day);
-      if (date < start || date >= end || date > observedDay)
-        throw new Error("Date outside aggregate window");
-      return { day: date, views: integer(row.count, 1, 10000) };
+      if (date < start || date >= end || date > observedDay) fail("Date outside aggregate window");
+      return { day: date, views: row.count };
     }),
     (row) => row.day,
   );
-  const countries = unique(
-    rows(root.countries, 251).map((value) => {
-      const row = object(value, ["country", "count"]);
-      if (!knownCountry(row.country)) throw new Error("Invalid country label");
-      const views = integer(row.count, 1);
-      if (row.country !== "unknown" && row.country !== "withheld" && views < 3)
-        throw new Error("Unsuppressed country bucket");
-      return { country: row.country, views };
+}
+
+function readCountries(root: Wire) {
+  return unique(
+    root.countries.map((row) => {
+      if (row.country !== "unknown" && row.country !== "withheld" && row.count < 3)
+        fail("Unsuppressed country bucket");
+      return { country: row.country, views: row.count };
     }),
     (row) => row.country,
   );
-  const sectionCounts = unique(
-    rows(root.sections, 8).map((value) => {
-      const row = object(value, ["section", "page_views", "public_clicks", "section_exposures"]);
-      return {
-        section: member(sections, row.section),
-        views: integer(row.page_views),
-        clicks: integer(row.public_clicks),
-        exposures: integer(row.section_exposures),
-      };
-    }),
+}
+
+function readSections(root: Wire) {
+  const counts = unique(
+    root.sections.map((row) => ({
+      section: row.section,
+      views: row.page_views,
+      clicks: row.public_clicks,
+      exposures: row.section_exposures,
+    })),
     (row) => row.section,
   );
-  if (sectionCounts.length !== sections.length) throw new Error("Incomplete section aggregates");
+  if (counts.length !== sections.length) fail("Incomplete section aggregates");
+  return counts;
+}
+
+function readRegions(root: Wire, section: ReportSelection["section"]) {
+  const allowedRegions = regionsFor(section);
   const regions = unique(
-    rows(root.regions, 7).map((value) => {
-      const row = object(value, ["region_id", "public_clicks", "section_exposures"]);
-      return {
-        region: member(regionsFor(section), row.region_id),
-        clicks: integer(row.public_clicks),
-        exposures: integer(row.section_exposures),
-      };
+    root.regions.map((row) => {
+      const region = allowedRegions.find((candidate) => candidate === row.region_id);
+      if (!region) fail("Invalid aggregate dimension");
+      return { region, clicks: row.public_clicks, exposures: row.section_exposures };
     }),
     (row) => row.region,
   );
-  if (regions.length !== regionsFor(section).length)
-    throw new Error("Incomplete region aggregates");
-  const cells = unique(
-    rows(root.cells, 64).map((value) => {
-      const row = object(value, ["x", "y", "count"]);
+  if (regions.length !== allowedRegions.length) fail("Incomplete region aggregates");
+  return regions;
+}
+
+function readActions(root: Wire) {
+  return unique(
+    root.actions.map((row) => {
+      if (
+        row.event_name === "page_view" ||
+        !validSemanticDimensions(row.event_name, row.section, row.target ?? "")
+      )
+        fail("Invalid semantic aggregate");
       return {
-        x: integer(row.x, 0, 7),
-        y: integer(row.y, 0, 7),
-        count: integer(row.count, 3),
-      };
-    }),
-    (row) => `${row.x}|${row.y}`,
-  );
-  const actions = unique(
-    rows(root.actions, 128).map((value) => {
-      const row = object(value, ["event_name", "section", "locale", "target", "count"]);
-      const event = member(eventNames, row.event_name),
-        section = member(sections, row.section);
-      const target = row.target === null ? null : member(productTargets, row.target);
-      if (event === "page_view" || !validSemanticDimensions(event, section, target ?? ""))
-        throw new Error("Invalid semantic aggregate");
-      return {
-        event,
-        section,
-        locale: member(["en", "es"], row.locale),
-        target,
-        count: integer(row.count, 1),
+        event: row.event_name,
+        section: row.section,
+        locale: row.locale,
+        target: row.target,
+        count: row.count,
       };
     }),
     (row) => [row.event, row.section, row.locale, row.target].join("|"),
   );
-  const selectedRegionExposures = integer(root.selected_region_exposures),
-    suppressedClicks = integer(root.suppressed_cell_clicks);
+}
+
+function checkHeatmap(
+  root: Wire,
+  selection: ReportSelection,
+  regions: ProductReport["regions"],
+  cells: ProductReport["cells"],
+) {
   const selectedRegion = regions.find((row) => row.region === selection.region);
   if (
     !selectedRegion ||
-    selectedRegion.exposures !== selectedRegionExposures ||
-    selectedRegion.clicks !== suppressedClicks + cells.reduce((sum, row) => sum + row.count, 0)
+    selectedRegion.exposures !== root.selected_region_exposures ||
+    selectedRegion.clicks !==
+      root.suppressed_cell_clicks + cells.reduce((sum, row) => sum + row.count, 0)
   )
-    throw new Error("Inconsistent heatmap aggregates");
-  if (
-    days.reduce((sum, row) => sum + row.views, 0) !== totals.views ||
-    countries.reduce((sum, row) => sum + row.views, 0) !== totals.views ||
-    sectionCounts.reduce((sum, row) => sum + row.views, 0) !== totals.views ||
-    sectionCounts.reduce((sum, row) => sum + row.clicks, 0) !== totals.clicks ||
-    sectionCounts.reduce((sum, row) => sum + row.exposures, 0) !== totals.exposures ||
-    totals.views +
-      totals.clicks +
-      totals.exposures +
-      actions.reduce((sum, row) => sum + row.count, 0) >
-      310000
-  )
-    throw new Error("Inconsistent aggregate totals");
+    fail("Inconsistent heatmap aggregates");
+}
+
+export function parseProductReport(value: unknown, expected: ReportSelection): ProductReport {
+  // Ajv reads inherited and non-enumerable properties; JSON bodies are plain objects.
+  const proto = typeof value === "object" && value !== null ? Object.getPrototypeOf(value) : 0;
+  if ((proto !== Object.prototype && proto !== null) || !conforms(value))
+    fail("Invalid aggregate payload");
+  const root = value as Wire;
+  const selection = readSelection(root, expected);
+  const generatedAt = timestamp(root.generated_at) ?? fail("Invalid observation timeline");
+  const { start, end, firstObservedAt, lastObservedAt } = checkWindow(root, selection, generatedAt);
+  const observedDay = new Date(generatedAt).toISOString().slice(0, 10);
+  const totals = {
+    views: root.totals.page_views,
+    clicks: root.totals.public_clicks,
+    exposures: root.totals.section_exposures,
+  };
+  const days = readDays(root, start, end, observedDay);
+  const countries = readCountries(root);
+  const sectionCounts = readSections(root);
+  const regions = readRegions(root, selection.section);
+  const cells = unique(
+    root.cells.map((row) => ({ x: row.x, y: row.y, count: row.count })),
+    (row) => `${row.x}|${row.y}`,
+  );
+  const actions = readActions(root);
+  checkHeatmap(root, selection, regions, cells);
+  checkTotals({ totals, days, countries, sections: sectionCounts, actions });
   return {
     selection,
-    window: { start, end, partial: rawWindow.partial },
+    window: { start, end, partial: root.window.partial },
     generatedAt,
     firstObservedAt,
     lastObservedAt,
-    countryCollection:
-      member(["disabled", "trusted_proxy_header"], root.country_collection) === "disabled"
-        ? "disabled"
-        : "proxyHeader",
+    countryCollection: root.country_collection === "disabled" ? "disabled" : "proxyHeader",
     totals,
     days,
     countries,
@@ -243,7 +216,7 @@ export function parseProductReport(value: unknown, expected: ReportSelection): P
     regions,
     cells,
     actions,
-    selectedRegionExposures,
-    suppressedClicks,
+    selectedRegionExposures: root.selected_region_exposures,
+    suppressedClicks: root.suppressed_cell_clicks,
   };
 }

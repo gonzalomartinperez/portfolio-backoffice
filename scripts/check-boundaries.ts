@@ -90,38 +90,39 @@ const requiresProcessModule = (node: ts.CallExpression): boolean =>
   ts.isStringLiteralLike(node.arguments[0]) &&
   PROCESS_MODULES.includes(node.arguments[0].text);
 
+const destructuresProcessEnv = (node: ts.VariableDeclaration): boolean =>
+  !!node.initializer &&
+  isProcess(node.initializer) &&
+  ts.isObjectBindingPattern(node.name) &&
+  node.name.elements.some((element) => (element.propertyName ?? element.name).getText() === "env");
+
+const importsProcessEnv = (clause: ts.ImportClause | undefined): boolean =>
+  !!clause &&
+  (!!clause.name ||
+    (!!clause.namedBindings &&
+      (ts.isNamespaceImport(clause.namedBindings) ||
+        clause.namedBindings.elements.some(
+          (element) => (element.propertyName ?? element.name).text === "env",
+        ))));
+
+const isEnvAccess = (node: ts.PropertyAccessExpression | ts.ElementAccessExpression): boolean =>
+  isProcess(node.expression) &&
+  (ts.isPropertyAccessExpression(node)
+    ? node.name.text === "env"
+    : ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === "env");
+
+const readsProcessModule = (node: ts.ImportDeclaration): boolean =>
+  ts.isStringLiteral(node.moduleSpecifier) &&
+  PROCESS_MODULES.includes(node.moduleSpecifier.text) &&
+  importsProcessEnv(node.importClause);
+
 function readsProcessEnv(node: ts.Node): boolean {
-  if (ts.isPropertyAccessExpression(node))
-    return isProcess(node.expression) && node.name.text === "env";
-  if (ts.isElementAccessExpression(node))
-    return (
-      isProcess(node.expression) &&
-      ts.isStringLiteralLike(node.argumentExpression) &&
-      node.argumentExpression.text === "env"
-    );
-  if (ts.isVariableDeclaration(node))
-    return (
-      !!node.initializer &&
-      isProcess(node.initializer) &&
-      ts.isObjectBindingPattern(node.name) &&
-      node.name.elements.some(
-        (element) => (element.propertyName ?? element.name).getText() === "env",
-      )
-    );
-  if (ts.isIdentifier(node) && node.text === "process" && bareProcessValue(node)) return true;
-  if (ts.isCallExpression(node) && requiresProcessModule(node)) return true;
-  if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier))
-    return (
-      PROCESS_MODULES.includes(node.moduleSpecifier.text) &&
-      !!node.importClause &&
-      (!!node.importClause.name ||
-        (!!node.importClause.namedBindings &&
-          (ts.isNamespaceImport(node.importClause.namedBindings) ||
-            node.importClause.namedBindings.elements.some(
-              (element) => (element.propertyName ?? element.name).text === "env",
-            ))))
-    );
-  return false;
+  if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
+    return isEnvAccess(node);
+  if (ts.isVariableDeclaration(node)) return destructuresProcessEnv(node);
+  if (ts.isIdentifier(node)) return node.text === "process" && bareProcessValue(node);
+  if (ts.isCallExpression(node)) return requiresProcessModule(node);
+  return ts.isImportDeclaration(node) && readsProcessModule(node);
 }
 
 export function processEnvReads(file: string, source: string): number {
@@ -161,21 +162,23 @@ function appDependencyErrors(
     : ["app feature dependency"];
 }
 
-// The pure layers: domain depends on its own domain, application on its own application and
-// domain. `shared/metric` is the one shared module both may use (Metric<T>, no I/O).
-function pureLayerError(
+// `shared/metric` is the one shared module the pure layers may use (Metric<T>, no I/O).
+function pureLayerErrors(
   domain: boolean,
   application: boolean,
   feature: string,
   destination: string | null,
-): string | null {
-  if (!domain && !application) return null;
-  if (destination && within(destination, path.resolve("src/shared/metric"))) return null;
+): string[] {
+  if (
+    (!domain && !application) ||
+    (destination && within(destination, path.resolve("src/shared/metric")))
+  )
+    return [];
   const allowed = domain ? ["domain"] : ["application", "domain"];
   const inside =
     !!destination && allowed.some((layer) => within(destination, path.join(feature, layer)));
-  if (inside) return null;
-  return domain ? "domain dependency" : "application dependency";
+  if (inside) return [];
+  return [domain ? "domain dependency" : "application dependency"];
 }
 
 export function boundaryErrors(file: string, source: string) {
@@ -208,8 +211,7 @@ export function boundaryErrors(file: string, source: string) {
             destination.replace(/\.ts$/, "") === path.resolve("src/features/auth/adapters/store"))))
     )
       errors.push("client server dependency");
-    const pure = pureLayerError(domain, application, feature, destination);
-    if (pure) errors.push(pure);
+    errors.push(...pureLayerErrors(domain, application, feature, destination));
     if (
       presentation &&
       ((destination && within(destination, path.join(feature, "adapters"))) ||

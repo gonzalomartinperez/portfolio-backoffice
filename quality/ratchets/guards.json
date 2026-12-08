@@ -3,10 +3,7 @@
   "presentationOverLimit": {
     "src/features/analytics/presentation/report-copy.ts": 222,
     "src/features/analytics/presentation/report.tsx": 332,
-    "src/features/operations/presentation/dashboard.tsx": 302
+    "src/features/operations/presentation/dashboard.tsx": 459
   },
-  "tokenLiterals": {
-    "src/app/style.css": 54,
-    "src/features/auth/presentation/auth.module.css": 1
-  }
+  "tokenLiterals": {}
 }

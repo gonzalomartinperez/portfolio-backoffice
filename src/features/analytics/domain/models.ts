@@ -38,7 +38,7 @@ export function dailyTotals(counts: ProductCount[], eventName: EventName) {
   return [...totals].sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => ({ day, count }));
 }
 
-export const productTargets = [
+const productTargets = [
   "en",
   "es",
   "email",
