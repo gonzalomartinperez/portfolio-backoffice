@@ -12,6 +12,7 @@ Presentation receives allowlisted view data, never private URLs, tokens or diagn
 - `auth/domain`, `auth/application`: pure locale/access/permission policy (including the invitation status rule, with the clock passed in) and narrow access, directory (`listAccess`) and browser-session ports.
 - `shared/metric`: `Metric<T>` (available or unavailable, never zero) and `ratio`, the only shared module the pure layers may import (guard test in `tests/unit/boundaries.test.ts`).
 - `auth/adapters`, `auth/presentation`: PostgreSQL/SDK mapping and account UI.
+- `audit/*`: the append-only access audit (event types, `AuditTrail` port, keyed actor hash, PostgreSQL trail).
 - `server`: private configuration, the composition root and the Data Access Layer.
 - `server/dal`: the only door to protected data (see below).
 - `shared/ui`: owned semantic primitives.
@@ -92,8 +93,12 @@ only after success. `server/auth/session.ts` / `server/auth/runtime.ts` compose 
 adapters. `auth/adapters/store.ts` implements the port structurally and reauthorizes the owner inside
 each write transaction. An actor snapshot or a use-case check never replaces that check.
 OAuth admission, single-use invitations, audit writes and session deletion remain atomic.
-The existing list/OAuth/schema adapters retain their cohesive locations; no generic
-repository class, service locator or folder-only migration is introduced.
+The store composes three table-scoped modules under `auth/adapters/pg/` (`membership-store`,
+`invitation-store`, `session-store`) that take the caller's connection, `admission.ts` (the admission decision) and `transaction.ts`,
+the one place that begins, commits and rolls back. The access audit is its own feature,
+`features/audit`: a port in `application`, event types in `domain` and the PostgreSQL trail with the
+keyed actor hash in `adapters` ([ADR 0014](../decisions/0014-append-only-access-audit-feature.md)).
+No generic repository class or service locator is introduced.
 
 ```mermaid
 flowchart LR

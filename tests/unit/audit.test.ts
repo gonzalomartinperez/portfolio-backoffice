@@ -2,11 +2,9 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import type { Pool } from "pg";
 import { test, vi } from "vitest";
-import {
-  actorHash,
-  createAuditTrail,
-  requestIdFrom,
-} from "../../src/features/auth/adapters/audit.ts";
+import { actorHash } from "../../src/features/audit/adapters/actor-hash.ts";
+import { createAuditTrail } from "../../src/features/audit/adapters/pg-audit-trail.ts";
+import { requestIdFrom } from "../../src/features/audit/adapters/request-id.ts";
 
 const secret = "unit-test-secret-at-least-32-characters";
 
@@ -70,6 +68,7 @@ test("identity and account lookups fail soft and log no identity", async () => {
     out.mockRestore();
   }
   const text = lines.join("");
+  assert.match(text, /audit write failed/);
   assert.match(text, /audit identity lookup failed/);
   assert.match(text, /audit account lookup failed/);
   assert.ok(!text.includes("owner@example.com"));
