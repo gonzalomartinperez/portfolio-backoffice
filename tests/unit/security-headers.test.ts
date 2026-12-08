@@ -44,7 +44,12 @@ beforeEach(() => {
 const withoutPolicy = (response: Response) =>
   Object.fromEntries(
     [...response.headers]
-      .filter(([name]) => !name.startsWith("x-middleware") && name !== "content-security-policy")
+      .filter(
+        ([name]) =>
+          !name.startsWith("x-middleware") &&
+          name !== "content-security-policy" &&
+          name !== "x-request-id",
+      )
       .sort(),
   );
 const nonceOf = (policy: string | null) => /'nonce-([^']+)'/.exec(policy ?? "")?.[1];
@@ -249,4 +254,71 @@ test("unit (handler layer): health and readiness bodies carry no secrets, SQL or
     ...build,
     schema_version: SCHEMA_VERSION,
   });
+});
+
+test("unit (proxy layer): x-request-id is generated, propagated when safe and returned on the response", () => {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const generated = proxy(new NextRequest("http://localhost:3107/"));
+  const id = generated.headers.get("x-request-id");
+  assert.match(id ?? "", uuid);
+  // Round trip: the id on the response is the one forwarded to server code.
+  assert.equal(generated.headers.get("x-middleware-request-x-request-id"), id);
+
+  const kept = proxy(
+    new NextRequest("http://localhost:3107/", { headers: { "x-request-id": "edge-1234-abcd" } }),
+  );
+  assert.equal(kept.headers.get("x-request-id"), "edge-1234-abcd");
+  assert.equal(kept.headers.get("x-middleware-request-x-request-id"), "edge-1234-abcd");
+
+  for (const forged of ["short", "has space in it", "a".repeat(37), "id@example.test"]) {
+    const response = proxy(
+      new NextRequest("http://localhost:3107/", { headers: { "x-request-id": forged } }),
+    );
+    assert.match(response.headers.get("x-request-id") ?? "", uuid, forged);
+    assert.equal(
+      response.headers.get("x-middleware-request-x-request-id"),
+      response.headers.get("x-request-id"),
+    );
+  }
+  assert.notEqual(proxy(new NextRequest("http://localhost:3107/")).headers.get("x-request-id"), id);
+  assert.match(proxy().headers.get("x-request-id") ?? "", uuid);
+});
+
+test("unit (handler layer): a failed readiness probe logs one redacted warn line with the request id", async () => {
+  vi.resetModules();
+  vi.doMock("server-only", () => ({}));
+  vi.doMock("next/headers", () => ({
+    headers: async () => new Headers({ "x-request-id": "req-abcdef12" }),
+  }));
+  vi.doMock("../../src/server/auth/session.ts", () => ({ readiness: async () => false }));
+  vi.stubEnv("LOG_LEVEL", "info");
+  const written = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  const response = await (await import("../../src/app/api/ready/route.ts")).GET();
+  assert.equal(response.status, 503);
+  assert.equal(written.mock.calls.length, 1);
+  const line = JSON.parse(String(written.mock.calls[0]?.[0]));
+  assert.deepEqual(
+    { level: line.level, msg: line.msg, route: line.route, request_id: line.request_id },
+    {
+      level: "warn",
+      msg: "readiness unavailable",
+      route: "/api/ready",
+      request_id: "req-abcdef12",
+    },
+  );
+  vi.doUnmock("next/headers");
+  vi.doUnmock("../../src/server/auth/session.ts");
+});
+
+test("unit (handler layer): outside a request scope the logger works without a request id", async () => {
+  vi.resetModules();
+  vi.doMock("server-only", () => ({}));
+  vi.doMock("next/headers", () => ({
+    headers: async () => {
+      throw new Error("outside a request scope");
+    },
+  }));
+  const { currentRequestId } = await import("../../src/server/request-id.ts");
+  assert.equal(await currentRequestId(), undefined);
+  vi.doUnmock("next/headers");
 });

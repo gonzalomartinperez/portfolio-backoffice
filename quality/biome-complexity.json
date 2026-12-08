@@ -2,6 +2,7 @@
   "$schema": "../node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": false },
   "formatter": { "enabled": false },
+  "css": { "parser": { "cssModules": true, "tailwindDirectives": true } },
   "assist": { "enabled": false },
   "linter": {
     "enabled": true,

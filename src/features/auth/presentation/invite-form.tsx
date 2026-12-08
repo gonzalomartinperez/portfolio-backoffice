@@ -2,7 +2,8 @@
 import { useActionState, useState } from "react";
 import { inviteUser } from "../../../server/auth/actions.ts";
 import { Button } from "../../../shared/ui/button.tsx";
-import styles from "./auth.module.css";
+import { Field } from "../../../shared/ui/field.tsx";
+import { errorText, notice, stack } from "../../../shared/ui/layout.ts";
 import { type AuthLocale, authCopy } from "./copy.ts";
 export function InviteForm({ locale = "en" }: { locale?: AuthLocale }) {
   const copy = authCopy[locale];
@@ -12,12 +13,11 @@ export function InviteForm({ locale = "en" }: { locale?: AuthLocale }) {
   });
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
   return (
-    <form className={styles.form} action={action}>
+    <form className="grid max-w-152 gap-3" action={action}>
       <input type="hidden" name="locale" value={locale} />
-      <label htmlFor="invite-email">{copy.guestEmail}</label>
-      <input
-        className={styles.input}
+      <Field
         id="invite-email"
+        label={copy.guestEmail}
         name="email"
         type="email"
         required
@@ -28,17 +28,17 @@ export function InviteForm({ locale = "en" }: { locale?: AuthLocale }) {
         {pending ? copy.inviting : copy.invite}
       </Button>
       {state.error && (
-        <p className={styles.error} role="alert">
+        <p className={errorText()} role="alert">
           {state.error === "invalid-email" ? copy.invalidEmail : copy.inviteError}
         </p>
       )}
       {state.link && (
-        <div className={`${styles.notice} ${styles.stack}`}>
+        <div className={notice(stack())}>
           <p>{copy.share}</p>
-          <label htmlFor="invitation-link">{copy.inviteLink}</label>
-          <input
-            className={styles.input}
+          <Field
             id="invitation-link"
+            label={copy.inviteLink}
+            groupClassName="gap-4"
             readOnly
             value={state.link}
             onFocus={(event) => event.currentTarget.select()}

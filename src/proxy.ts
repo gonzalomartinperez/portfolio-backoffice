@@ -4,6 +4,17 @@ import { type NextRequest, NextResponse } from "next/server";
 // request header (always set or removed here, so a client cannot inject it) for `<html lang>`.
 export const localeHeader = "x-backoffice-locale";
 export const nonceHeader = "x-nonce";
+export const requestIdHeader = "x-request-id";
+
+// An inbound id (load balancer, caller) is kept for end-to-end tracing only if it is short and
+// made of safe characters, so it can neither forge a log line nor be redacted as a secret-looking
+// string. The charset matches the audit table's request_id CHECK constraint. A client can still
+// choose or replay an id, so it is a correlation hint, never an authorization or audit fact (the
+// audit trail ignores it and generates its own). Anything else is replaced by a fresh UUID.
+const propagatableId = /^[A-Za-z0-9-]{8,36}$/;
+export function requestIdFor(inbound: string | null | undefined): string {
+  return inbound && propagatableId.test(inbound) ? inbound : crypto.randomUUID();
+}
 
 // Strict CSP with a per-request nonce (ADR 0015). Next reads the nonce from the request CSP
 // header while rendering and stamps it on its framework scripts and inline styles. Script
@@ -48,9 +59,12 @@ export function proxy(request?: NextRequest) {
     dev: process.env.NODE_ENV === "development",
   });
   forwarded.set(nonceHeader, nonce);
+  const requestId = requestIdFor(request?.headers.get(requestIdHeader));
+  forwarded.set(requestIdHeader, requestId);
   forwarded.set("Content-Security-Policy", policy);
   const response = NextResponse.next({ request: { headers: forwarded } });
   response.headers.set("Content-Security-Policy", policy);
+  response.headers.set(requestIdHeader, requestId);
   if (secure)
     response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
   response.headers.set("X-Frame-Options", "DENY");

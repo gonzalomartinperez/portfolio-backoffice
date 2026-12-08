@@ -28,6 +28,26 @@ describe("Button", () => {
     expect(backgrounds[2]).toBe("rgba(0, 0, 0, 0)");
   });
 
+  test("the default variant keeps its accent fill inside the legacy operations shell", async () => {
+    // `.operations-shell button` (style.css) would otherwise out-rank a bare utility.
+    await render(
+      <div className="operations-shell">
+        <Button variant="default">Inside</Button>
+        <Button>Plain</Button>
+      </div>,
+    );
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    const probe = document.createElement("span");
+    probe.style.color = accent;
+    document.body.append(probe);
+    const expected = getComputedStyle(probe).color;
+    probe.remove();
+    const fill = getComputedStyle(page.getByRole("button", { name: "Inside" }).element());
+    expect(fill.backgroundColor).toBe(expected);
+    const outline = getComputedStyle(page.getByRole("button", { name: "Plain" }).element());
+    expect(outline.backgroundColor).not.toBe(expected);
+  });
+
   test("the icon size is a 44px square named by aria-label", async () => {
     await render(
       <Button size="icon" aria-label="Open menu">
@@ -69,7 +89,7 @@ describe("Button", () => {
     await render(<Button className="extra-class">Merge</Button>);
     const element = page.getByRole("button", { name: "Merge" }).element();
     expect(element.classList.contains("extra-class")).toBe(true);
-    expect(element.classList.length).toBeGreaterThan(2);
+    expect(element.classList.contains("ui-button")).toBe(true);
     expect(element.classList.item(element.classList.length - 1)).toBe("extra-class");
   });
 

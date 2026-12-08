@@ -416,7 +416,12 @@ export function Dashboard({
     }),
   };
   return (
-    <main id="main" className={`operations-shell ${styles.shell}`} lang={languageTag(locale)}>
+    <main
+      id="main"
+      tabIndex={-1}
+      className={`operations-shell ${styles.shell}`}
+      lang={languageTag(locale)}
+    >
       <DashboardHeader t={t} locale={locale} role={role} theme={theme} />
       <DashboardToolbar t={t} locale={locale} checkedAt={result.checkedAt} />
       {fixture && <p className={`operational-notice ${styles.fixtureNotice}`}>{t.fixture}</p>}

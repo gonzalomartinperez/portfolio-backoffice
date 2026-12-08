@@ -24,7 +24,7 @@ Style choices and enforcement for this repository. The ecosystem standard (secti
 | Authorization | Only through `server/dal`; every Server Action follows the pipeline validate, `requireSession`, `authorize`, use case, audit, revalidate | guard G9 and test |
 | Honesty | Missing metric is `Metric<T>` unavailable, never zero or a fixture presented as real; no `?? 0` on a metric in presentation; synthetic data labelled | lint test, `Metric` types |
 | Privacy | No prompts, answers, credentials or private career material in operational payloads, logs or public artifacts | validators (forbidden keys), logger allowlist, secret scanners |
-| Styling | Tailwind utilities reading semantic tokens only; no colour or length literals outside tokens; `cn()` = `clsx` + `tailwind-merge` with registered custom sizes; no CSS Modules (ratchet to zero) | guard G10, Biome class sorting |
+| Styling | Tailwind utilities reading semantic tokens only; no colour or length literals outside tokens; `cn()` = `clsx` (tailwind-merge dropped 2026-12-07, ADR 0011); no CSS Modules (ratchet to zero) | guard G10, Biome class sorting |
 | i18n | Typed dictionaries `en-US` and `es-419` in `shared/i18n/messages`; no hard-coded text in presentation; `Intl` for every number and date with explicit locale and `timeZone: "UTC"`; `es-AR` forbidden; sentence case; no all-caps copy | parity test, grep test, lint |
 | Time | Clock passed in to pure functions; UTC in the UI and says so; relative time paired with absolute in `title` | tests with frozen time |
 | Errors | Typed results at I/O boundaries (`ok`, `unavailable(reason)` with `reason` in `transport`, `authorization`, `contract`); no raw upstream error text to the browser; `error.tsx` per route group | contract and E2E tests |

@@ -5,15 +5,18 @@ import {
   compareToBaseline,
   composite,
   contrastRatio,
+  cssModuleFindings,
   measureTheme,
+  motionViolations,
   parseColor,
   parseTokens,
   resolveToken,
   roundRatio,
   tokenPairs,
+  utilityMotionViolations,
 } from "../../scripts/check-tokens.ts";
 
-const css = readFileSync("src/app/style.css", "utf8");
+const css = readFileSync("src/design/theme.css", "utf8");
 const black = { r: 0, g: 0, b: 0, a: 1 };
 const white = { r: 255, g: 255, b: 255, a: 1 };
 
@@ -93,4 +96,65 @@ test("the ratchet fails on a drop, a new below-WCAG pair and a missing baseline"
   assert.deepEqual(better.failures, []);
   assert.equal(better.hints.length, 2);
   assert.equal(compareToBaseline({ new: ok["a on b"] }, baseline, "dark").failures.length, 3);
+});
+
+test("the motion lint accepts transform and opacity and rejects anything else", () => {
+  assert.deepEqual(
+    motionViolations(
+      ".a { transition: opacity 140ms ease, transform var(--d); } .b { transition: none !important; }",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    motionViolations("@keyframes k { from { opacity: 0 } to { opacity: 1; transform: none } }"),
+    [],
+  );
+  assert.equal(motionViolations(".a { transition: box-shadow 140ms; }").length, 1);
+  assert.equal(motionViolations(".a { transition: opacity 1s, color 1s; }").length, 1);
+  assert.equal(motionViolations(".a { transition: all 1s; }").length, 1);
+  assert.deepEqual(motionViolations(".a { transition: 140ms opacity; }"), []);
+  assert.equal(motionViolations(".a { -webkit-transition: box-shadow 1s; }").length, 1);
+  assert.equal(motionViolations(".a { TRANSITION: color 1s; }").length, 1);
+  assert.equal(motionViolations("@-webkit-keyframes k { to { height: 0 } }").length, 1);
+  assert.equal(motionViolations(".a { transition-property: width, opacity; }").length, 1);
+  assert.equal(motionViolations("@keyframes k { to { height: 0 } }").length, 1);
+});
+
+test("the utility motion lint accepts opacity and transform and rejects the broad shorthands", () => {
+  assert.deepEqual(
+    utilityMotionViolations(
+      '"transition-opacity duration-(--duration-micro) motion-reduce:after:transition-none transition-transform"',
+    ),
+    [],
+  );
+  for (const bad of ["transition", "transition-all", "transition-colors", "transition-shadow"])
+    assert.equal(utilityMotionViolations(`"flex ${bad} p-2"`, "x.tsx").length, 1, bad);
+  assert.equal(utilityMotionViolations('"hover:after:transition-colors"').length, 1);
+  assert.equal(utilityMotionViolations('"transition-[box-shadow]"').length, 1);
+  assert.equal(utilityMotionViolations('"transition-[width,height]"').length, 1);
+  assert.deepEqual(utilityMotionViolations('"after:transition-opacity"'), []);
+});
+
+test("the CSS Module ratchet rejects a new module and hints at a removed one", () => {
+  const baseline = { files: ["a.module.css", "b.module.css"] };
+  assert.deepEqual(cssModuleFindings(["a.module.css", "b.module.css"], baseline), {
+    failures: [],
+    hints: [],
+  });
+  assert.equal(cssModuleFindings(["a.module.css", "c.module.css"], baseline).failures.length, 1);
+  assert.equal(cssModuleFindings(["a.module.css"], baseline).hints.length, 1);
+});
+
+test("the shipped stylesheets pass the motion lint and keep the transition token at 300 ms or less", () => {
+  const style = readFileSync("src/app/style.css", "utf8");
+  assert.deepEqual(motionViolations(style), []);
+  assert.deepEqual(motionViolations(css), []);
+  assert.deepEqual(
+    utilityMotionViolations(
+      /@utility ui-button \{[\s\S]*?\n\}/.exec(style)?.[0] ?? "no ui-button utility",
+    ),
+    [],
+  );
+  const duration = /--duration-transition:\s*(\d+)ms/.exec(css)?.[1];
+  assert.ok(Number(duration) <= 300);
 });
