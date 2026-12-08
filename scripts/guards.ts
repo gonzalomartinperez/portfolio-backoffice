@@ -17,6 +17,7 @@ export const FEATURE_PRESENTATION_MAX_LINES = 200;
 export const CLIENT_COMPONENTS: readonly string[] = [
   "src/app/error.tsx",
   "src/app/global-error.tsx",
+  "src/features/analytics/presentation/lazy-report-chart.tsx",
   "src/features/analytics/presentation/metrics.tsx",
   "src/features/analytics/presentation/report-chart.tsx",
   "src/features/analytics/presentation/report-filters.tsx",
@@ -73,9 +74,12 @@ export const PACKAGE_PLACEMENT: ReadonlyArray<{
 
 const builtins = new Set([...builtinModules, ...builtinModules.map((name) => `node:${name}`)]);
 const declared = (() => {
-  const manifest = JSON.parse(readFileSync("package.json", "utf8")) as {
+  const manifest = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  ) as {
     dependencies?: Record<string, string>;
   };
+  // The manifest of this repository, not of the working directory: the CLI also runs on a scratch tree.
   // Code under src/ ships in the image: only runtime dependencies count (G8).
   return new Set(Object.keys(manifest.dependencies ?? {}));
 })();
