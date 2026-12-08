@@ -7,7 +7,7 @@
   },
   "complexity": {
     "threshold": 10,
-    "count": 15,
+    "count": 8,
     "locations": [
       {
         "file": "scripts/check-boundaries.ts",
@@ -16,72 +16,37 @@
       },
       {
         "file": "scripts/check-boundaries.ts",
-        "line": 61,
-        "complexity": 33
+        "line": 193,
+        "complexity": 25
       },
       {
         "file": "scripts/check-boundaries.ts",
-        "line": 102,
+        "line": 229,
         "complexity": 42
       },
       {
         "file": "scripts/check-boundaries.ts",
-        "line": 191,
+        "line": 319,
         "complexity": 21
       },
       {
         "file": "scripts/check-boundaries.ts",
-        "line": 233,
+        "line": 361,
         "complexity": 11
       },
       {
         "file": "scripts/check-boundaries.ts",
-        "line": 251,
+        "line": 379,
         "complexity": 38
       },
       {
         "file": "scripts/check-boundaries.ts",
-        "line": 328,
+        "line": 456,
         "complexity": 16
       },
       {
-        "file": "scripts/check-project-fixture.ts",
-        "line": 24,
-        "complexity": 14
-      },
-      {
-        "file": "scripts/diff-coverage.ts",
-        "line": 28,
-        "complexity": 12
-      },
-      {
-        "file": "scripts/diff-coverage.ts",
-        "line": 48,
-        "complexity": 19
-      },
-      {
-        "file": "scripts/diff-coverage.ts",
-        "line": 69,
-        "complexity": 19
-      },
-      {
-        "file": "scripts/flaky-report.ts",
-        "line": 41,
-        "complexity": 29
-      },
-      {
-        "file": "scripts/flaky-report.ts",
-        "line": 69,
-        "complexity": 21
-      },
-      {
-        "file": "scripts/operations-fixture.ts",
-        "line": 20,
-        "complexity": 31
-      },
-      {
         "file": "scripts/prepare-runtime.ts",
-        "line": 46,
+        "line": 54,
         "complexity": 12
       }
     ]

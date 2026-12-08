@@ -44,6 +44,7 @@ test("source placement recognizes the owned layers and exact composition entries
     "src/server/auth/config.ts",
     "src/shared/http/value.ts",
     "src/shared/ui/button.tsx",
+    "src/shared/metric/metric.ts",
     "src/shared/accessibility/skip-link.tsx",
     "src/proxy.ts",
   ]) {
@@ -147,7 +148,7 @@ test("architecture detects relative/dynamic cycles and indirect client-to-server
 });
 
 test("all feature cores reject platform I/O and adapters cannot render presentation", () => {
-  for (const feature of ["auth", "operations"])
+  for (const feature of ["auth", "operations", "feedback", "analytics"])
     for (const source of [
       'fetch("/api")',
       "process.env.SECRET",
@@ -162,6 +163,24 @@ test("all feature cores reject platform I/O and adapters cannot render presentat
       "src/features/operations/adapters/example.ts",
       'import "../presentation/dashboard"',
     ).includes("adapter outer dependency"),
+  );
+});
+
+test("the pure layers may use shared/metric and nothing else under shared/", () => {
+  const metric = 'import type { Metric } from "../../../shared/metric/metric.ts"';
+  for (const layer of ["domain", "application"])
+    assert.deepEqual(boundaryErrors(`src/features/feedback/${layer}/x.ts`, metric), [], layer);
+  const ui = 'import { numberFormat } from "../../../shared/ui/intl.ts"';
+  assert.ok(boundaryErrors("src/features/feedback/domain/x.ts", ui).includes("domain dependency"));
+  assert.ok(
+    boundaryErrors("src/features/feedback/application/x.ts", ui).includes("application dependency"),
+  );
+  // A sibling feature stays out of reach, with or without the metric allowance.
+  assert.ok(
+    boundaryErrors(
+      "src/features/feedback/domain/x.ts",
+      'import "../../operations/domain/models.ts"',
+    ).includes("domain dependency"),
   );
 });
 

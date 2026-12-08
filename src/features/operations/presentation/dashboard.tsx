@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Metric } from "../../../shared/metric/metric.ts";
 import { Button } from "../../../shared/ui/button";
 import { ButtonLink } from "../../../shared/ui/button-link";
 import { languageTag, numberFormat } from "../../../shared/ui/intl.ts";
@@ -11,6 +12,9 @@ import { type OperationsLocale, operationsCopy } from "./copy";
 import { Preferences } from "./preferences";
 import { TraceExplorer } from "./trace-explorer";
 import styles from "./workbench.module.css";
+
+const shareOf = (metric: Metric<number>): number | null =>
+  metric.kind === "available" ? metric.value : null;
 
 function Timestamp({ value }: { value: string }) {
   return <time dateTime={value}>{value.replace("T", " ").replace(/(?:\.\d+)?Z$/, " UTC")}</time>;
@@ -163,6 +167,7 @@ function ExecutionsCard({
   insights: Insights | null;
   formats: Formats;
 }) {
+  const completionShare = insights ? shareOf(insights.completionShare) : null;
   return (
     <section className={`operation-card ${styles.metricCard}`}>
       <div className={styles.cardHeading}>
@@ -178,9 +183,7 @@ function ExecutionsCard({
           <dd>{formats.format.format(snapshot.executions.completed)}</dd>
           <dt>{t.completionShare}</dt>
           <dd>
-            {insights.completionShare === null
-              ? t.notAvailable
-              : formats.percent.format(insights.completionShare)}
+            {completionShare === null ? t.notAvailable : formats.percent.format(completionShare)}
           </dd>
         </dl>
       )}
@@ -281,7 +284,8 @@ function BudgetMeter({
   fill: number;
   percent: Format;
 }) {
-  if (insights.budgetShare === null) return <p>{t.zeroBudget}</p>;
+  const share = shareOf(insights.budgetShare);
+  if (share === null) return <p>{t.zeroBudget}</p>;
   return (
     <meter
       className="sr-only"
@@ -289,7 +293,7 @@ function BudgetMeter({
       max={100}
       value={fill}
       aria-label={t.budgetShare}
-      aria-valuetext={percent.format(insights.budgetShare)}
+      aria-valuetext={percent.format(share)}
     />
   );
 }
@@ -306,8 +310,8 @@ function BudgetDetails({
   formats: Formats;
 }) {
   const { format, money, percent } = formats;
-  const fill =
-    insights.budgetShare === null ? 0 : Math.min(100, Math.max(0, insights.budgetShare * 100));
+  const share = shareOf(insights.budgetShare);
+  const fill = share === null ? 0 : Math.min(100, Math.max(0, share * 100));
   return (
     <>
       <div className={styles.budgetSummary}>
@@ -318,7 +322,7 @@ function BudgetDetails({
             background: `conic-gradient(var(--accent) ${fill}%, var(--line-subtle) 0)`,
           }}
         >
-          <span>{insights.budgetShare === null ? "—" : percent.format(insights.budgetShare)}</span>
+          <span>{share === null ? "—" : percent.format(share)}</span>
         </div>
         <div>
           <p className={styles.budgetValue}>{money.format(insights.accountedUsd)}</p>
@@ -416,7 +420,12 @@ export function Dashboard({
     }),
   };
   return (
-    <main id="main" className={`operations-shell ${styles.shell}`} lang={languageTag(locale)}>
+    <main
+      id="main"
+      tabIndex={-1}
+      className={`operations-shell ${styles.shell}`}
+      lang={languageTag(locale)}
+    >
       <DashboardHeader t={t} locale={locale} role={role} theme={theme} />
       <DashboardToolbar t={t} locale={locale} checkedAt={result.checkedAt} />
       {fixture && <p className={`operational-notice ${styles.fixtureNotice}`}>{t.fixture}</p>}

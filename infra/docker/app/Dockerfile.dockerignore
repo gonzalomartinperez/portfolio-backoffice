@@ -6,6 +6,7 @@
 !next.config.ts
 !next-env.d.ts
 !tsconfig.json
+!.postcssrc.json
 !src/
 !src/**
 !public/

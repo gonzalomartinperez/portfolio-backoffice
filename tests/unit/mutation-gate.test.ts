@@ -85,7 +85,7 @@ test("changed-file filter follows mutation includes and exclusions", () => {
     "src/features/auth/domain/access.ts",
     "src/features/auth/domain/nested/check.ts",
     "src/features/analytics/adapters/validate-report.ts",
-    "src/features/operations/adapters/feedback-validate.ts",
+    "src/features/feedback/adapters/validate.ts",
     "src/shared/http/bounded-json.ts",
     "src/server/auth/config.ts",
   ];

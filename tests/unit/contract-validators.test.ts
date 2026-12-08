@@ -4,11 +4,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import fc from "fast-check";
 import { test } from "vitest";
-import { parseFeedback } from "../../src/features/operations/adapters/feedback-validate.ts";
+import { parseFeedback } from "../../src/features/feedback/adapters/validate.ts";
 import { feedbackPayload } from "../fixtures/feedback.ts";
 
 const schemaDirectory = "contracts/assistant-api";
-const migrated = ["feedback", "product-analytics"];
+const migrated = ["feedback", "operations", "product-analytics", "product-analytics-v2"];
 
 function schemaOf(family: string): Record<string, unknown> {
   return JSON.parse(readFileSync(`${schemaDirectory}/${family}.schema.json`, "utf8"));
@@ -68,7 +68,7 @@ for (const family of migrated)
       const { compileContract } = await import(${JSON.stringify(resolve("src/shared/http/contract-validator.ts"))});
       const schema = JSON.parse(readFileSync("${schemaDirectory}/${family}.schema.json", "utf8"));
       const start = process.cpuUsage();
-      compileContract(schema, { requireAll: true });
+      compileContract(schema, ${JSON.stringify(family === "product-analytics-v2" ? { requireAll: true, deferFormats: ["date", "date-time"] } : { requireAll: true })});
       const used = process.cpuUsage(start);
       console.log((used.user + used.system) / 1000);`;
     const samples = [1, 2, 3, 4, 5].map(() => {

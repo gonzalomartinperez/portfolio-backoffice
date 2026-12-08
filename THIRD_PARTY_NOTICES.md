@@ -36,3 +36,12 @@ No font, icon, portrait or model-provider rights are implied by public repositor
 [Recharts](https://github.com/recharts/recharts) 3.10.1 is MIT licensed. Its dependency
 license is distributed with the installed package. React-is 19.3.1 is MIT licensed by Meta.
 No paid chart components or external dashboard scripts are loaded.
+
+## Styling and design tokens
+
+[Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) and `@tailwindcss/postcss` 4.3.5 (MIT)
+compile the stylesheet at build time and are development dependencies.
+[clsx](https://github.com/lukeed/clsx) 2.1.1 (MIT) builds class names
+in the owned UI primitives. [Style Dictionary](https://github.com/style-dictionary/style-dictionary)
+5.8.0 (Apache-2.0) generates the token stylesheet and is a development dependency. No component
+source, preset or icon set is copied from any of them.

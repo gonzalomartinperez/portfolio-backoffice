@@ -80,6 +80,15 @@ export function fakeAuthRuntime() {
       async revoke(...args: unknown[]) {
         authState.revokes.push(args);
       },
+      async list() {
+        if (authState.poolError) throw authState.poolError;
+        return {
+          members: [
+            { id: "user-1", email: "owner@example.test", role: "owner" as const, revokedAt: null },
+          ],
+          invitations: [],
+        };
+      },
     },
     audit: { requestId: () => "00000000-0000-4000-8000-000000000000" },
     options: { baseURL: ORIGIN },

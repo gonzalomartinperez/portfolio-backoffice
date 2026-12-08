@@ -1,7 +1,5 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
-import type { Access } from "../../features/auth/domain/access.ts";
 import { authLocale } from "../../features/auth/domain/locale.ts";
 import { documentTheme, themeCookie, themePreference } from "../../shared/ui/theme.ts";
 import { authConfiguration } from "../env.ts";
@@ -12,35 +10,6 @@ export function getAuthRuntime() {
   runtime ??= createAuthRuntime(authConfiguration());
   return runtime;
 }
-export async function getAccess(): Promise<Access | null> {
-  const { auth, store } = getAuthRuntime();
-  const session = await auth.api.getSession({
-    headers: await headers(),
-    query: { disableCookieCache: true },
-  });
-  if (!session?.user.emailVerified) return null;
-  return store.access({
-    id: session.user.id,
-    name: session.user.name,
-    email: session.user.email,
-  });
-}
-export async function requireAccess(): Promise<Access> {
-  let access: Access | null;
-  try {
-    access = await getAccess();
-  } catch {
-    redirect("/sign-in?error=unavailable");
-  }
-  if (!access) redirect("/sign-in");
-  return access;
-}
-export async function requireOwner(): Promise<Access> {
-  const access = await requireAccess();
-  if (access.role !== "owner") redirect("/");
-  return access;
-}
-
 export async function readiness(): Promise<boolean> {
   try {
     const { auth, pool } = getAuthRuntime();

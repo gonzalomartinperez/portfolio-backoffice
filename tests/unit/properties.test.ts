@@ -19,7 +19,7 @@ import {
   revokeViewerAccess,
 } from "../../src/features/auth/application/manage-access.ts";
 import { type Access, validEmail } from "../../src/features/auth/domain/access.ts";
-import { parseFeedback } from "../../src/features/operations/adapters/feedback-validate.ts";
+import { parseFeedback } from "../../src/features/feedback/adapters/validate.ts";
 import {
   OperationalPayloadError,
   parseOperationalSnapshot,
