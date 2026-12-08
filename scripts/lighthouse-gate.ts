@@ -110,7 +110,8 @@ export function medianMetrics(runs: Metrics[]): Metrics {
   };
 }
 
-function limit(metric: keyof Metrics, baseline: number): number {
+/** The worst value still accepted for a ratchet baseline (shared with the scorecard). */
+export function limit(metric: keyof Metrics, baseline: number): number {
   const noise: Record<string, number> = NOISE[metric];
   if ("drop" in noise) return baseline - (noise.drop ?? 0);
   if ("rise" in noise) return baseline + (noise.rise ?? 0);
