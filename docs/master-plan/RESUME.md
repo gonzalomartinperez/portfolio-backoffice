@@ -31,7 +31,7 @@ gh pr list --state all --search 'PBO-M<n>-'                       # RESUME: open
 git switch -c chore/<next-item-slug>                              # task branch, never work on develop or main
 ```
 
-State as of 2026-12-05 (`develop` at `4734ac0`, the default branch): PBO-M3-1 to PBO-M3-10 are merged; PBO-M3-12 goes first because PR #172 is already open, then PBO-M3-11 (the first `todo` row), then M4. [progress.md](progress.md) holds the table and the details.
+State as of 2026-12-08 (`develop` at `2e2972f`, the default branch): M3 is merged except PBO-M3-11 (the API ticket, the first `todo` row); M4 is mostly merged (PBO-M4-1, 2, 4 to 8; PBO-M4-3 and PBO-M4-9 remain). The only open PR is the weekly Dependabot group (#151). [progress.md](progress.md) holds the table and the details; the 2026-12-07 owner decisions are in [owner-decisions.md](owner-decisions.md).
 
 Checkout `develop` at or after the last `checkpoint/M<n>` tag and continue with the first `todo` row of the current milestone in `roadmap.md` (the RESUME commands above give the true next task mid-milestone: a task is done only when its row says `done (PR #, SHA)` and the merge commit is on `develop`). Docker is required for integration tests (Testcontainers) from PBO-M1-4; Playwright browsers via `npx playwright install --with-deps`.
 
