@@ -26,7 +26,9 @@ test("runtime trace rejects private files and escapes while accepting migration 
   }
   for (const path of [
     "scripts/auth-migrate.ts",
-    "migrations/001-access.sql",
+    "src/server/db/migrate.ts",
+    "migrations/0001_access.sql",
+    "migrations/0002_audit.sql",
     "migrations/runtime-grants.sql",
     "src/server/auth/runtime.ts",
     "node_modules/pg/package.json",
@@ -54,16 +56,27 @@ test("only reviewed optional driver and disabled instrumentation imports may be 
 async function fixture(run: (root: string) => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), "backoffice-runtime-test-"));
   try {
-    for (const path of ["scripts", "src/server/auth", "migrations", ".next/standalone"])
+    for (const path of [
+      "scripts",
+      "src/server/auth",
+      "src/server/db",
+      "migrations",
+      ".next/standalone",
+    ])
       await mkdir(join(root, path), { recursive: true });
     await writeFile(join(root, "package.json"), '{"type":"module"}');
     await writeFile(join(root, ".next/standalone/server.js"), "// Isolated trace fixture.\n");
-    await writeFile(join(root, "migrations/001-access.sql"), "SELECT 1;");
+    await writeFile(join(root, "migrations/0001_access.sql"), "SELECT 1;");
+    await writeFile(join(root, "migrations/0002_audit.sql"), "SELECT 3;");
     await writeFile(join(root, "migrations/runtime-grants.sql"), "SELECT 2;");
     await writeFile(join(root, "src/server/auth/config.ts"), "export const version: number = 1;");
     await writeFile(
+      join(root, "src/server/db/migrate.ts"),
+      'export const files: URL[] = [new URL("../../../migrations/0001_access.sql", import.meta.url), new URL("../../../migrations/0002_audit.sql", import.meta.url)];',
+    );
+    await writeFile(
       join(root, "scripts/auth-migrate.ts"),
-      'import {readFile} from "node:fs/promises";\nimport {version} from "../src/server/auth/config.ts";\nconst value: number = version;\nawait readFile(new URL("../migrations/001-access.sql", import.meta.url), "utf8");\nif (process.argv.includes("--project-grants")) await readFile(new URL("../migrations/runtime-grants.sql", import.meta.url), "utf8");\nconsole.log(value);',
+      'import {readFile} from "node:fs/promises";\nimport {version} from "../src/server/auth/config.ts";\nimport {files} from "../src/server/db/migrate.ts";\nconst value: number = version;\nif (process.argv.includes("--project-grants")) await readFile(new URL("../migrations/runtime-grants.sql", import.meta.url), "utf8");\nconsole.log(value, files.length);',
     );
     await run(root);
   } finally {
@@ -80,7 +93,7 @@ test("traces native TypeScript and SQL without shipping its build compiler", asy
       /version: number/,
     );
     assert.equal(
-      await readFile(join(root, ".next/standalone/migrations/001-access.sql"), "utf8"),
+      await readFile(join(root, ".next/standalone/migrations/0001_access.sql"), "utf8"),
       "SELECT 1;",
     );
     assert.equal(

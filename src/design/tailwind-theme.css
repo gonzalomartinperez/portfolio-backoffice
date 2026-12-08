@@ -1,0 +1,38 @@
+/* Tailwind theme for the design system (ADR 0011). Colours and radii are the semantic tokens of
+   theme.css, never a literal and never Tailwind's default palette (the namespaces are reset), so
+   a utility can only name a token. `inline` makes each utility use the variable itself, which is
+   what lets the dark, light and system themes switch without regenerating anything. The font
+   namespace is reset too: next/font owns `--font-sans`, `--font-display` and `--font-mono` on the
+   html element, and a Tailwind default of the same name would shadow them. `hover:` is plain
+   `:hover` (Tailwind gates it behind `(hover: hover)`), the behaviour the CSS Modules had, which the
+   legacy ungated `.operations-shell button:hover` rule needs in order to stay out-ranked. */
+@custom-variant hover (&:hover);
+
+@theme inline {
+  --font-*: initial;
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --color-surface-void: var(--surface-void);
+  --color-surface-base: var(--surface-base);
+  --color-surface-raised: var(--surface-raised);
+  --color-line-subtle: var(--line-subtle);
+  --color-line-strong: var(--line-strong);
+  --color-line-control: var(--line-control);
+  --color-fg: var(--text-primary);
+  --color-fg-secondary: var(--text-secondary);
+  --color-fg-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-wash: var(--accent-wash);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
+  --color-success: var(--signal-success);
+  --color-success-wash: var(--signal-success-wash);
+  --color-warning: var(--signal-warning);
+  --color-warning-wash: var(--signal-warning-wash);
+  --color-scrim: var(--overlay-scrim);
+  --radius-control: var(--radius-sm);
+  --radius-card: var(--radius-md);
+  --radius-panel: var(--radius-lg);
+  --shadow-hover-ring: 0 0 0 2px var(--accent-wash);
+}

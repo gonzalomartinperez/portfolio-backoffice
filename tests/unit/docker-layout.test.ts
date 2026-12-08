@@ -65,6 +65,14 @@ test("only canonical recipes exist and app COPY inputs remain in root context", 
   }
 });
 
+test("the image build receives the PostCSS config that compiles Tailwind", () => {
+  // Without .postcssrc.json Next builds src/app/style.css as plain CSS: every utility class
+  // (buttons, motion, layout) is silently missing from the image the browser suite runs against.
+  const recipe = readFileSync(app, "utf8");
+  assert.match(recipe, /^COPY .*\.postcssrc\.json /m);
+  assert.ok(admitted(".postcssrc.json", rules(`${app}.dockerignore`)));
+});
+
 test("each context fails closed for private, unrelated and secret-shaped inputs", () => {
   const appPolicy = rules(`${app}.dockerignore`);
   const fallback = rules(".dockerignore");
@@ -91,7 +99,8 @@ test("each context fails closed for private, unrelated and secret-shaped inputs"
     "package-lock.json",
     "src/app/page.tsx",
     "scripts/auth-migrate.ts",
-    "migrations/001-access.sql",
+    "migrations/0001_access.sql",
+    "migrations/0002_audit.sql",
   ]) {
     assert.ok(admitted(file, appPolicy), file);
   }
@@ -119,7 +128,7 @@ test("CI and dependency discovery select owned recipes and never build a sibling
 });
 
 test("current documented builds use explicit recipes and root context", () => {
-  for (const file of ["README.md", "docs/deployment-contract.md"]) {
+  for (const file of ["docs/tutorials/first-run.md", "docs/reference/deployment-contract.md"]) {
     const commands = [...readFileSync(file, "utf8").matchAll(/docker build(?:x build)?[^`\n]+/g)];
     assert.ok(commands.length > 0, file);
     for (const [command] of commands) {

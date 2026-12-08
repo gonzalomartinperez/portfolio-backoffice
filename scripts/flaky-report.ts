@@ -38,32 +38,57 @@ interface Tally {
 const failedStatuses = new Set(["failed", "timedOut", "interrupted"]);
 const knownStatuses = new Set(["passed", "skipped", ...failedStatuses]);
 
+function tallyResults(results: unknown[], tally: Tally): void {
+  for (const result of results) {
+    // An interrupted or crashed run leaves `status` unset: count it as a failure.
+    const raw = record(result).status;
+    const status = raw === undefined ? "interrupted" : text(raw);
+    if (!knownStatuses.has(status)) throw new Error(`Unknown result status: ${status}`);
+    if (status === "passed") tally.passed += 1;
+    else if (failedStatuses.has(status)) tally.failed += 1;
+  }
+}
+
+function collectSpec(spec: unknown, titles: string[], tallies: Map<string, Tally>): void {
+  const specValue = record(spec);
+  const specFile = text(specValue.file);
+  const specTitles = [...titles, text(specValue.title)].filter((part) => part !== specFile);
+  for (const test of list(specValue.tests)) {
+    const testValue = record(test);
+    const id = [text(testValue.projectName), specFile, specTitles.join(" › ")].join(" › ");
+    const tally = tallies.get(id) ?? { passed: 0, failed: 0 };
+    tallyResults(list(testValue.results), tally);
+    tallies.set(id, tally);
+  }
+}
+
 function collect(suite: unknown, parents: string[], tallies: Map<string, Tally>): void {
   const value = record(suite);
   const title = text(value.title);
   const file = field(value, "file");
   const titles = [...parents];
   if (title !== "" && !(typeof file === "string" && title === file)) titles.push(title);
-  for (const spec of list(value.specs ?? [])) {
-    const specValue = record(spec);
-    const specFile = text(specValue.file);
-    const specTitles = [...titles, text(specValue.title)].filter((part) => part !== specFile);
-    for (const test of list(specValue.tests)) {
-      const testValue = record(test);
-      const id = [text(testValue.projectName), specFile, specTitles.join(" › ")].join(" › ");
-      const tally = tallies.get(id) ?? { passed: 0, failed: 0 };
-      for (const result of list(testValue.results)) {
-        // An interrupted or crashed run leaves `status` unset: count it as a failure.
-        const raw = record(result).status;
-        const status = raw === undefined ? "interrupted" : text(raw);
-        if (!knownStatuses.has(status)) throw new Error(`Unknown result status: ${status}`);
-        if (status === "passed") tally.passed += 1;
-        else if (failedStatuses.has(status)) tally.failed += 1;
-      }
-      tallies.set(id, tally);
-    }
-  }
+  for (const spec of list(value.specs ?? [])) collectSpec(spec, titles, tallies);
   for (const child of list(value.suites ?? [])) collect(child, titles, tallies);
+}
+
+interface Buckets {
+  flaky: FlakyEntry[];
+  failing: FlakyEntry[];
+  quarantined: QuarantinedEntry[];
+}
+
+function bucket(
+  id: string,
+  tally: Tally,
+  quarantinedTitles: readonly string[],
+  buckets: Buckets,
+): void {
+  const { passed, failed } = tally;
+  const kind = passed > 0 ? "flaky" : "failing";
+  if (quarantinedTitles.some((title) => id.includes(title)))
+    buckets.quarantined.push({ id, passed, failed, kind });
+  else buckets[kind].push({ id, passed, failed });
 }
 
 export function classify(
@@ -74,21 +99,15 @@ export function classify(
   const tallies = new Map<string, Tally>();
   for (const report of reports)
     for (const suite of list(record(report).suites)) collect(suite, [], tallies);
-  const flaky: FlakyEntry[] = [];
-  const failing: FlakyEntry[] = [];
-  const quarantined: QuarantinedEntry[] = [];
+  const buckets: Buckets = { flaky: [], failing: [], quarantined: [] };
   let stable = 0;
   let skipped = 0;
-  for (const [id, { passed, failed }] of tallies) {
-    if (passed === 0 && failed === 0) skipped += 1;
-    else if (failed === 0) stable += 1;
-    else {
-      const kind = passed > 0 ? "flaky" : "failing";
-      if (quarantinedTitles.some((title) => id.includes(title)))
-        quarantined.push({ id, passed, failed, kind });
-      else (kind === "flaky" ? flaky : failing).push({ id, passed, failed });
-    }
+  for (const [id, tally] of tallies) {
+    if (tally.passed === 0 && tally.failed === 0) skipped += 1;
+    else if (tally.failed === 0) stable += 1;
+    else bucket(id, tally, quarantinedTitles, buckets);
   }
+  const { flaky, failing, quarantined } = buckets;
   const byId = (a: FlakyEntry, b: FlakyEntry): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   flaky.sort(byId);
   failing.sort(byId);

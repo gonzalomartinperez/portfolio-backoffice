@@ -8,8 +8,8 @@ metadata:
 ---
 
 Read the [operating contract](../../../AGENTS.md),
-[API procedure](../../../docs/api-contract.md) and
-[operational request](../../../docs/backend-operations-request.md).
+[API procedure](../../../docs/how-to/refresh-contract.md) and
+[operational request](../../../docs/reference/deployment-contract.md).
 Require an immutable API commit, committed schema/examples and authorization notes.
 A proposed endpoint or mutable sibling working tree is not a consumed contract.
 Review-only requests compare and report without imports or external mutations.
@@ -26,5 +26,5 @@ deliberately and report synthetic versus real compatibility verification separat
 
 If no handoff exists, retain the pin and continue independent fixtures. Publish a precise
 request; never edit the API, start paid model calls or invent compatibility guarantees.
-Public HTTP/SSE conversation integration now belongs to the portfolio. Old snapshots and
-SSE evidence remain historical until migration verification permits their retirement.
+Public HTTP/SSE conversation integration belongs to the portfolio; the historical public-chat
+snapshot was removed in PBO-M3-10. Snapshots live in `contracts/assistant-api/` with a manifest.

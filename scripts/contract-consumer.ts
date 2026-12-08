@@ -13,7 +13,7 @@ import {
   reportPeriods,
   reportViewports,
 } from "../src/features/analytics/domain/report.ts";
-import { parseFeedback } from "../src/features/operations/adapters/feedback-validate.ts";
+import { parseFeedback } from "../src/features/feedback/adapters/validate.ts";
 import { parseOperationalSnapshot } from "../src/features/operations/adapters/validate.ts";
 
 const schemaFiles = [
@@ -33,6 +33,8 @@ export interface ConsumerReport {
   }[];
   examples: { file: string; accepted: boolean; error?: string }[];
   breaking: boolean;
+  // True when no upstream schema or no upstream example was usable (for example all-404 input).
+  incomplete: boolean;
 }
 
 function reportSelection(value: unknown): ReportSelection {
@@ -82,6 +84,13 @@ function sha256(text: string): string {
 }
 
 // Maps contain no ref metadata; the CLI replaces this default with its requested ref.
+function isIncomplete(
+  schemas: ConsumerReport["schemas"],
+  examples: ConsumerReport["examples"],
+): boolean {
+  return schemas.every((row) => row.upstreamSha256 === null) || examples.length === 0;
+}
+
 export function checkConsumer(
   upstream: Map<string, string>,
   local: Map<string, string>,
@@ -115,7 +124,14 @@ export function checkConsumer(
       });
     }
   }
-  return { apiRef: "develop", schemas, examples, breaking: examples.some((row) => !row.accepted) };
+  const incomplete = isIncomplete(schemas, examples);
+  return {
+    apiRef: "develop",
+    schemas,
+    examples,
+    breaking: examples.some((row) => !row.accepted),
+    incomplete,
+  };
 }
 
 function summary(report: ConsumerReport): string {
@@ -129,7 +145,7 @@ function summary(report: ConsumerReport): string {
         `- ${row.file}: ${row.drift ? "drift (refresh due)" : "unchanged"}${row.upstreamSha256 === null ? " (absent upstream)" : ""}`,
     ),
     ...report.examples.map((row) => `- ${row.file}: ${row.accepted ? "accepted" : "rejected"}`),
-    `Available examples: ${report.examples.length}. Breaking: ${report.breaking}.`,
+    `Available examples: ${report.examples.length}. Breaking: ${report.breaking}. Incomplete: ${report.incomplete}.`,
     "",
   ].join("\n");
 }
@@ -167,7 +183,7 @@ async function main(): Promise<void> {
       schemaFiles.map(
         async (file): Promise<[string, string]> => [
           file,
-          await readFile(new URL(`../contracts/${file}`, import.meta.url), "utf8"),
+          await readFile(new URL(`../contracts/assistant-api/${file}`, import.meta.url), "utf8"),
         ],
       ),
     ),
@@ -176,7 +192,7 @@ async function main(): Promise<void> {
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(summary(report));
-  process.exitCode = report.breaking ? 1 : 0;
+  process.exitCode = report.breaking || report.incomplete ? 1 : 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

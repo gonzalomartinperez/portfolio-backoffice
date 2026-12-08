@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "vitest";
 import {
   architectureSourceFile,
   boundaryErrors,
   moduleGraphErrors,
+  PROCESS_ENV_ALLOWED,
+  processEnvReads,
+  treeErrors,
 } from "../../scripts/check-boundaries.ts";
 
 test("unknown source placements fail closed even without imports", () => {
@@ -42,6 +48,7 @@ test("source placement recognizes the owned layers and exact composition entries
     "src/server/auth/config.ts",
     "src/shared/http/value.ts",
     "src/shared/ui/button.tsx",
+    "src/shared/metric/metric.ts",
     "src/shared/accessibility/skip-link.tsx",
     "src/proxy.ts",
   ]) {
@@ -145,7 +152,7 @@ test("architecture detects relative/dynamic cycles and indirect client-to-server
 });
 
 test("all feature cores reject platform I/O and adapters cannot render presentation", () => {
-  for (const feature of ["auth", "operations"])
+  for (const feature of ["auth", "operations", "feedback", "analytics"])
     for (const source of [
       'fetch("/api")',
       "process.env.SECRET",
@@ -160,6 +167,24 @@ test("all feature cores reject platform I/O and adapters cannot render presentat
       "src/features/operations/adapters/example.ts",
       'import "../presentation/dashboard"',
     ).includes("adapter outer dependency"),
+  );
+});
+
+test("the pure layers may use shared/metric and nothing else under shared/", () => {
+  const metric = 'import type { Metric } from "../../../shared/metric/metric.ts"';
+  for (const layer of ["domain", "application"])
+    assert.deepEqual(boundaryErrors(`src/features/feedback/${layer}/x.ts`, metric), [], layer);
+  const ui = 'import { numberFormat } from "../../../shared/ui/intl.ts"';
+  assert.ok(boundaryErrors("src/features/feedback/domain/x.ts", ui).includes("domain dependency"));
+  assert.ok(
+    boundaryErrors("src/features/feedback/application/x.ts", ui).includes("application dependency"),
+  );
+  // A sibling feature stays out of reach, with or without the metric allowance.
+  assert.ok(
+    boundaryErrors(
+      "src/features/feedback/domain/x.ts",
+      'import "../../operations/domain/models.ts"',
+    ).includes("domain dependency"),
   );
 });
 
@@ -240,4 +265,109 @@ test("client graph resolves emitted JavaScript specifiers and rejects computed l
       "src/helper.ts": "const module = import(destination)",
     }).some((error) => error.startsWith("client computed dependency")),
   );
+});
+
+const G1 = "process.env outside src/server/env.ts";
+
+test("G1 rejects every spelling of a process.env read outside env.ts", () => {
+  for (const source of [
+    "export const x = process.env.A",
+    'export const x = process["env"].A',
+    "export const x = process.env",
+    "export const { env } = process",
+    "export const { env: variables } = process",
+    "export const x = globalThis.process.env.A",
+    'import { env } from "node:process"',
+    'import { env as variables } from "process"',
+    'import * as p from "node:process"; export const x = p.env',
+    'import proc from "node:process"; export const x = proc.env',
+    "const p = process; export const x = p.env",
+    "export const x = global.process.env.A",
+    'export const x = require("node:process").env',
+    "export const x = { ...process }",
+    "export const x = f(process)",
+  ])
+    for (const file of [
+      "src/server/operations.ts",
+      "src/app/page.tsx",
+      "src/features/auth/adapters/store.ts",
+    ])
+      assert.ok(boundaryErrors(file, source).includes(G1), `${file}: ${source}`);
+});
+
+test("G1 allows env.ts, the documented proxy exception and unrelated process uses", () => {
+  assert.deepEqual(boundaryErrors("src/server/env.ts", "export const x = process.env"), []);
+  assert.deepEqual(boundaryErrors("src/proxy.ts", "export const x = process.env.A"), []);
+  for (const source of [
+    "export const x = process.cwd()",
+    'import { cwd } from "node:process"',
+    "export const x = { env: 1 }.env",
+    "export const x = typeof process",
+    "export const x = process.cwd() + process.platform",
+  ])
+    assert.ok(!boundaryErrors("src/server/operations.ts", source).includes(G1), source);
+});
+
+test("every G1 exception still matches a real read, so none can linger", () => {
+  for (const file of PROCESS_ENV_ALLOWED)
+    assert.ok(processEnvReads(file, readFileSync(file, "utf8")) > 0, file);
+});
+
+test("G2 rejects computed imports in app files", () => {
+  assert.ok(
+    boundaryErrors(
+      "src/app/page.tsx",
+      "const x = import(`../features/auth/adapters/" + "$" + "{name}`)",
+    ).includes("computed dependency"),
+  );
+});
+
+test("G2 keeps app routes and pages behind server, presentation, entry and shared", () => {
+  const app = "src/app/(operations)/page.tsx";
+  for (const source of [
+    'import x from "../../features/auth/adapters/store.ts"',
+    'import x from "@/features/operations/application/read"',
+    'import x from "../../features/operations/domain/models"',
+    'import { Pool } from "pg"',
+    'import { betterAuth } from "better-auth"',
+    'import x from "better-auth/api"',
+    'const x = import("../../features/auth/adapters/store.ts")',
+    'import x from "@better-auth/core"',
+    'import x from "../../features/auth/adapters/../adapters/store.ts"',
+  ])
+    assert.ok(
+      boundaryErrors(app, source).some((error) => error.startsWith("app ")),
+      source,
+    );
+  for (const source of [
+    'import x from "../../features/operations/presentation/dashboard"',
+    'import x from "../../features/auth/entry.tsx"',
+    'import x from "@/features/operations/presentation/dashboard"',
+    'import x from "../../server/operations"',
+    'import x from "../../shared/ui/button-link"',
+    'import x from "./local"',
+  ])
+    assert.deepEqual(boundaryErrors(app, source), [], source);
+  assert.deepEqual(
+    boundaryErrors("src/features/auth/adapters/store.ts", 'import { Pool } from "pg"'),
+    [],
+  );
+});
+
+test("the CLI exits 0 on a clean tree and 1 with the violation when a layer is crossed", () => {
+  assert.deepEqual(treeErrors(), []);
+  const script = path.resolve("scripts/check-boundaries.ts");
+  const root = mkdtempSync(path.join(tmpdir(), "boundaries-"));
+  try {
+    const layer = path.join(root, "src/features/auth/domain");
+    mkdirSync(layer, { recursive: true });
+    const run = () => spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" });
+    assert.equal(run().status, 0);
+    writeFileSync(path.join(layer, "value.ts"), 'import "react"\n');
+    const result = run();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /domain dependency/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

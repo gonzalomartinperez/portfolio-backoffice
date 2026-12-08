@@ -9,7 +9,9 @@ export interface AuthConfiguration {
   github: { clientId: string; clientSecret: string };
 }
 
-export function readAuthConfiguration(env: NodeJS.ProcessEnv): AuthConfiguration {
+export function readAuthConfiguration(
+  env: Readonly<Record<string, string | undefined>>,
+): AuthConfiguration {
   const required = (name: string): string => {
     const value = env[name]?.trim();
     if (!value) throw new Error(`Missing authentication configuration: ${name}`);

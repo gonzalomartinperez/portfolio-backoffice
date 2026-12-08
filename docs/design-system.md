@@ -7,8 +7,13 @@ technical status and account controls; the portfolio owns conversational identit
 
 ## Tokens and composition
 
-`src/app/style.css` owns semantic dark/light surfaces, text, borders, cyan accent,
-danger, success/warning signals and washes, overlay shadow, radii, focus and 140ms/320ms motion durations. Inter is body text, Inter Tight is
+Tokens are written once, as W3C DTCG JSON in `tokens/` (`structure` and the `pack-instrument`
+identity pack), and built by Style Dictionary into `src/design/theme.css` with `node scripts/build-tokens.ts`
+([ADR 0012](decisions/0012-design-tokens-dtcg-style-dictionary.md)). They cover semantic dark/light
+surfaces, text, borders, cyan accent, danger, success/warning signals and washes, overlay shadow and
+scrim, radii and the 140ms/280ms motion durations; the pack still carries the pre-redesign values.
+`src/app/style.css` keeps the base styles and imports Tailwind 4, and `src/design/tailwind-theme.css` exposes
+the tokens as utilities (`bg-surface-raised`, `text-fg`, `rounded-card`). Inter is body text, Inter Tight is
 display type and JetBrains Mono is limited to short labels. Next/font self-hosts approved
 fonts; attribution remains in [third-party notices](../THIRD_PARTY_NOTICES.md).
 
@@ -18,12 +23,15 @@ an explicit light/dark value. Account and operational dictionaries contain compl
 US English and neutral Latin American Spanish sentences with typed keys/interpolation.
 No credentials or transcripts are stored in browser preferences.
 
-Owned `shared/ui/button` uses native semantics, default/outline/ghost variants,
-44px targets, visible focus and truthful disabled/loading states. CSS Modules adapt the
-portfolio's shadcn responsibilities without adding Tailwind, CVA, Radix or a competing
-preset to this small application. Auth CSS Modules own account/forms/dialog geometry;
-the operations CSS Module owns bento layout, dashboard cards, toolbar, notices,
-budget ring, filters and native trace disclosures.
+Owned primitives in `shared/ui` use native semantics: `Button` and `ButtonLink` (one recipe, the `ui-button` utilities in `style.css` per the ADR 0011 amendment, with
+default/outline/ghost variants, 44px targets, visible focus and truthful disabled/loading states),
+`Field` (a native label and input), `Dialog` (a native modal dialog) and the `layout` class recipes,
+composed with `cn` (clsx). Tailwind 4 is imported without Preflight and no Radix,
+shadcn or generated component preset is used
+([ADR 0011](decisions/0011-tailwind-4-owned-cva-primitives.md)). The sign-in, privacy and access pages
+use them; the analytics and operations CSS Modules (bento layout, dashboard cards, toolbar, notices,
+budget ring, filters and native trace disclosures) remain until their routes move, tracked by the
+shrink-only list in `quality/ratchets/css-modules.json`.
 
 Cards use semantic surfaces, consistent borders/radii and bounded content widths. Long
 identifiers wrap; metrics use readable number formatting. Missing data gets an explicit
@@ -38,7 +46,7 @@ reading surfaces and controls remain stable. No avatar animation or graph engine
 for this private operational application.
 
 Inspect both themes/locales at narrow and desktop widths, keyboard focus and 200% text.
-[Current browser evidence](verification/backoffice.md) distinguishes real PostgreSQL,
+[Current browser evidence](verification/archive/backoffice.md) distinguishes real PostgreSQL,
 labeled fixtures, automated accessibility and unverified live providers/physical devices.
 The [historical public-chat guide](https://github.com/gonzalomartinperez/portfolio-assistant-backoffice/blob/aed8ea710c8b847ddc9066aaef5ce48d3793b494/docs/design-system.md)
 explains the former avatar/iframe; it is not current backoffice guidance.
@@ -73,8 +81,8 @@ closes on Escape and restores focus. In-page overview/detail links avoid a specu
 sidebar with nonfunctional destinations. Layouts collapse at 1100/900/560px and preserve
 controls at 200% text. No looping/chart animation is introduced.
 
-[Research and adaptation](research/operations-dashboard.md) records official references
-and the three owner-supplied visual examples. [Workbench acceptance](verification/operations-workbench.md)
+[Research and adaptation](explanation/design-research.md) records official references
+and the three owner-supplied visual examples. [Workbench acceptance](verification/archive/operations-workbench.md)
 records actual testing, screenshots and measured bundle impact.
 
 Trace input/select text uses the body-sized 1rem control type independently of compact

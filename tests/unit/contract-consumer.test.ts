@@ -15,7 +15,10 @@ function snapshots(): Map<string, string> {
     "operations.example.json",
   ];
   return new Map([
-    ...files.map((file): [string, string] => [file, readFileSync(`contracts/${file}`, "utf8")]),
+    ...files.map((file): [string, string] => [
+      file,
+      readFileSync(`contracts/assistant-api/${file}`, "utf8"),
+    ]),
     ["product-analytics-v2.example.json", JSON.stringify(productReportPayload())],
   ]);
 }
@@ -25,6 +28,7 @@ test("identical snapshots have matching hashes and accepted examples", () => {
   const report = checkConsumer(new Map(local), local);
   assert.equal(report.apiRef, "develop");
   assert.equal(report.breaking, false);
+  assert.equal(report.incomplete, false);
   assert.equal(report.schemas.length, 4);
   for (const row of report.schemas) {
     assert.equal(row.drift, false);
@@ -59,7 +63,7 @@ test("missing upstream schema has a null hash and drift without breaking", () =>
     {
       file: "feedback.schema.json",
       localSha256: createHash("sha256")
-        .update(readFileSync("contracts/feedback.schema.json", "utf8"))
+        .update(readFileSync("contracts/assistant-api/feedback.schema.json", "utf8"))
         .digest("hex"),
       upstreamSha256: null,
       drift: true,
@@ -115,4 +119,19 @@ test("absent examples are omitted and malformed JSON is rejected without echoing
       error: "Invalid example JSON",
     },
   ]);
+});
+
+test("an all-404 upstream is incomplete rather than a clean pass", () => {
+  const report = checkConsumer(new Map(), snapshots());
+  assert.equal(report.examples.length, 0);
+  assert.ok(report.schemas.every((row) => row.upstreamSha256 === null));
+  assert.equal(report.incomplete, true);
+});
+
+test("missing every example or every schema upstream is incomplete", () => {
+  const local = snapshots();
+  const schemasOnly = new Map([...local].filter(([file]) => file.endsWith(".schema.json")));
+  assert.equal(checkConsumer(schemasOnly, local).incomplete, true);
+  const examplesOnly = new Map([...local].filter(([file]) => file.endsWith(".example.json")));
+  assert.equal(checkConsumer(examplesOnly, local).incomplete, true);
 });

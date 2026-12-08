@@ -25,6 +25,8 @@ export function calendarWindow(
   return {
     start: start.toISOString().slice(0, 10),
     end: end.toISOString().slice(0, 10),
-    partial: start.getTime() <= today && today < end.getTime(),
+    // The window starts on or before today for offset 0 and earlier for the rest, so only the
+    // exclusive end decides whether it is still running.
+    partial: today < end.getTime(),
   };
 }

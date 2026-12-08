@@ -1,50 +1,27 @@
-:root {
-  color-scheme: dark;
-  --surface-void: #000;
-  --surface-base: #0d0f14;
-  --surface-raised: #12151b;
-  --line-subtle: #1b2430;
-  --line-strong: #2a3542;
-  --line-control: #586775;
-  --text-primary: #e8edf4;
-  --text-secondary: #9aa6b8;
-  --text-muted: #8a95a8;
-  --accent: #4cd6ff;
-  --accent-wash: rgb(76 214 255 / 12%);
-  --accent-ink: #001820;
-  --danger: #ffb4b4;
-  --signal-success: #76dfb1;
-  --signal-success-wash: rgb(118 223 177 / 10%);
-  --signal-warning: #f0ce80;
-  --signal-warning-wash: rgb(240 206 128 / 10%);
-  --overlay-shadow: rgb(0 0 0 / 28%);
-  --duration-micro: 140ms;
-  --duration-transition: 320ms;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --radius-sm: 6px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
+/* Tokens come from tokens/*.tokens.json through scripts/build-tokens.ts (ADR 0012); Tailwind 4
+   (ADR 0011) is imported without Preflight, because the reset below is the existing one, and its
+   utilities are unlayered so they keep the specificity the CSS Modules had. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" source("..");
+@import "../design/theme.css";
+@import "../design/tailwind-theme.css";
+
+/* The Button / ButtonLink recipe (src/shared/ui/button-styles.ts). Variant colours are
+   `data-[variant=...]:` utilities, which carry one more attribute of specificity than a plain
+   utility: the legacy `.operations-shell button` element rules below out-rank a bare class. The
+   hover ring fades in on a pseudo-element so only opacity animates (compositor-only motion). */
+@utility ui-button {
+  @apply rounded-control border-line-control relative isolate inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 border px-4 py-2 font-medium no-underline;
+  @apply focus-visible:outline-accent focus-visible:outline-2 focus-visible:outline-offset-4;
+  @apply disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-progress aria-disabled:opacity-55;
+  @apply after:shadow-hover-ring after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:rounded-[inherit] after:opacity-0 after:transition-opacity after:duration-(--duration-micro) after:ease-[ease];
+  @apply hover:not-disabled:after:opacity-100 motion-reduce:after:transition-none;
+  @apply data-[variant=default]:border-accent data-[variant=default]:bg-accent data-[variant=default]:text-accent-ink data-[variant=default]:hover:not-disabled:bg-accent data-[variant=default]:hover:not-disabled:text-accent-ink;
+  @apply data-[variant=outline]:bg-surface-base data-[variant=outline]:text-fg;
+  @apply data-[variant=ghost]:text-fg data-[variant=ghost]:border-transparent data-[variant=ghost]:bg-transparent;
 }
-:root[data-theme="light"] {
-  color-scheme: light;
-  --surface-void: #fafafb;
-  --surface-base: #f1f4f8;
-  --surface-raised: #fff;
-  --line-subtle: #e6e9ee;
-  --line-strong: #d5dae2;
-  --line-control: #7f8a99;
-  --text-primary: #0f141b;
-  --text-secondary: #48546a;
-  --text-muted: #5c687b;
-  --accent: #0a6e9b;
-  --accent-wash: rgb(10 110 155 / 10%);
-  --accent-ink: #fff;
-  --danger: #9b2020;
-  --signal-success: #176445;
-  --signal-success-wash: rgb(23 100 69 / 8%);
-  --signal-warning: #805000;
-  --signal-warning-wash: rgb(128 80 0 / 8%);
-  --overlay-shadow: rgb(25 35 50 / 14%);
+@utility ui-button-icon {
+  @apply w-[44px] min-w-[44px] shrink-0 p-2;
 }
 *,
 *::before,
@@ -111,6 +88,10 @@ h1 {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+/* main is a programmatic focus target only (skip link); a ring around the whole page is noise. */
+main[tabindex="-1"]:focus {
+  outline: none;
 }
 .skip-link {
   position: fixed;
@@ -319,23 +300,21 @@ h1 {
 .snapshot-chart {
   margin-block: 1.5rem;
 }
-.snapshot-chart .operations-toolbar {
-  flex-wrap: wrap;
-  gap: 1rem;
+.snapshot-chart .snapshot-chart-table th[scope="row"] {
+  width: 70%;
 }
-.snapshot-chart select {
-  min-height: 44px;
-  max-width: 100%;
-  background: var(--surface-raised);
-  color: var(--text-primary);
-  border: 1px solid var(--line-control);
+.snapshot-chart-track {
+  display: block;
+  height: 0.5rem;
+  margin-block-start: 0.375rem;
   border-radius: var(--radius-sm);
-  padding: 0.5rem;
+  background: var(--line-subtle);
+  overflow: hidden;
 }
-.snapshot-chart-plot {
-  height: 240px;
-  min-width: 0;
-  width: 100%;
+.snapshot-chart-bar {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
 }
 .snapshot-chart-table {
   width: 100%;
@@ -355,4 +334,35 @@ h1 {
 .snapshot-chart-table td {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* Route-level states (PBO-M3-5): static placeholders, no animation. */
+.route-state {
+  max-width: 40rem;
+}
+.route-state .operation-card {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+.route-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.route-skeleton {
+  min-height: 10rem;
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+.route-skeleton-line {
+  display: block;
+  height: 0.875rem;
+  border-radius: var(--radius-sm);
+  background: var(--line-subtle);
+}
+.route-skeleton-line:first-of-type {
+  width: 40%;
 }

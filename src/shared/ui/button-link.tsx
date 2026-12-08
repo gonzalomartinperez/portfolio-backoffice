@@ -1,10 +1,11 @@
 import type { ComponentProps } from "react";
-import styles from "./button.module.css";
+import { type ButtonVariant, buttonStyles } from "./button-styles.ts";
+import { cn } from "./cn.ts";
 
 export function ButtonLink({
   variant = "outline",
-  className = "",
+  className,
   ...props
-}: ComponentProps<"a"> & { variant?: "default" | "outline" | "ghost" }) {
-  return <a className={`${styles.button} ${styles[variant]} ${className}`} {...props} />;
+}: ComponentProps<"a"> & { variant?: ButtonVariant }) {
+  return <a data-variant={variant} className={cn(buttonStyles(), className)} {...props} />;
 }

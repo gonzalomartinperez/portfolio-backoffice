@@ -6,13 +6,19 @@ Milestone log for the master refactor of `portfolio-backoffice`. The "In-flight 
 
 | Field | Value |
 |---|---|
-| Milestone | **M2** Quality net: every task merged on `develop` (PBO-M2-1 to PBO-M2-13); exit verification and the `checkpoint/M2` tag belong to the orchestrator |
-| Date | 2026-11-14 |
-| `develop` SHA | `dd5135d` (before this docs PR) |
+| Milestone | **M3** Phase A polish: PBO-M3-1 to PBO-M3-10 merged on `develop`; PBO-M3-11 (API ticket) and PBO-M3-12 (ratchet rebaseline, PR #172 open) not done |
+| Date | 2026-12-05 |
+| `develop` SHA | `4734ac0` (tip when this reconcile was written; `develop` is the default branch) |
 | `main` SHA | `0df93abfdb9e63ebe74322533fd5cd148a41aa2a` (untouched until M7) |
-| Next item | **M3** Phase A polish, first `todo` row in [roadmap.md](roadmap.md) (PBO-M3-1: remove the 7-8 knip findings). M3 Lighthouse gate from the PBO-M2-13 spike: keep `/` at least 90 and sign-in at least 95 (the M3 targets of 85 and 90 are already met on the runner), and server-render the overview chart to bring `/` script bytes under 170 KB. Node 26 flip after two green weeks of `node-next` (about 2026-11-28) |
-| Known issues | Coverage floors (`quality/ratchets/coverage.json`, unit only: lines 45, branches 48) sit far under the 80 % target until the M3/M4 component and integration work. Mutation overall 74.73 % on the runner is under the 75 "low" mark (floor 72). Lighthouse TBT on the runner varies about 2x between runs on unchanged routes, so the gate uses a x1.5 + 50 ms margin. The skip link target `main#main` has no `tabindex="-1"` (M3). Full visual baselines are labelled pre-redesign and must be re-approved at M5. The full-run mutation, nightly flake detector and scorecard follow pushes to `develop` because scheduled workflows read the default branch `main` until M7 (or until `develop` becomes the default). Audit is still mutable and the CSP has no `script-src` nonce (M4). harden-runner's StepSecurity API occasionally times out (the gate fails closed; re-run failed jobs). `file-index.csv` predates the M1 moves |
-| Owner inputs | 1. PBO-D16: enable GitHub private vulnerability reporting. 2. Apply the standard rulesets and switch the required check to `ci-gate` (then delete the `required-checks` alias). 3. CodeQL default setup. 4. Immutable releases and a protected `production` environment before the first release. 5. Default branch: keep `main` or switch to `develop` (decides when the scheduled nightly, weekly and mutation runs start). 6. MV: VPS purchase and activation authorization. Resolved since M1: release automation without a GitHub App (OD-78, #133); LGPL for the `@img/sharp-*` binaries (OD-80, #132). Commands: [`docs/reference/repository-settings.md`](../reference/repository-settings.md) |
+| Next item | **PBO-M3-12**: land PR #172 (rebaseline stale ratchets, absolute 170 KB gate; open, currently conflicting, rebase on `develop` first), then **PBO-M3-11** (open the API ticket for the historical operations contract, PBO-D17; record the URL here), then re-score and tag `checkpoint/M3`. M4 lanes already open as PRs: PBO-M4-4 Ajv validators (#168) and PBO-M4-8 Node 26 (#167); other open PRs (#170 to #179) sit outside the M3 roadmap rows (#179 is the D7 observability lane; #151 is the weekly Dependabot PR). After M3, the first `todo` row of M4 in [roadmap.md](roadmap.md) |
+| Known issues | Coverage floors (`quality/ratchets/coverage.json`, unit only: lines 45, branches 48) sit far under the 80 % target until the M3/M4 component and integration work. Mutation overall 74.73 % on the runner is under the 75 "low" mark (floor 72). Lighthouse TBT on the runner varies about 2x between runs on unchanged routes, so the gate uses a x1.5 + 50 ms margin. The skip link target `main#main` still has no `tabindex="-1"`. Full visual baselines are labelled pre-redesign and must be re-approved at M5. The full-run mutation, nightly flake detector and scorecard read the default branch, which is now `develop`. The roadmap PBO-M3-4 and PBO-M3-3 closed the CSP nonce and the mutable audit gaps. harden-runner's StepSecurity API occasionally times out (the gate fails closed; re-run failed jobs). `file-index.csv` predates the M1 moves |
+| Owner inputs | 1. PBO-D16: enable GitHub private vulnerability reporting. 2. CodeQL default setup. 3. Immutable releases and a protected `production` environment before the first release. 4. MV: VPS purchase and activation authorization. Resolved since M1: default branch is `develop`; release automation without a GitHub App (OD-78, #133); LGPL for the `@img/sharp-*` binaries (OD-80, #132). Commands: [`docs/reference/repository-settings.md`](../reference/repository-settings.md) |
+
+## External blockers
+
+| Blocker | Evidence | Unblock condition |
+|---|---|---|
+| Image gates (`grype --only-fixed --fail-on high`) failed on the upstream runtime base: `libssl3t64 3.5.9-1~deb13u1`, fixed in `3.5.10-1~deb13u1` (eight High CVEs, 2026-12-05). The pinned `gcr.io/distroless/nodejs24-debian13:nonroot` digest had no fixed base yet. Earlier the same gate failed on libc6 deb13u4, cleared by #163 | **RESOLVED by #169** (merged, `a501bfe`): a local `libssl` stage in `infra/docker/app/Dockerfile` patches `libssl3t64 3.5.10` into the runtime. The gate is not weakened and no ignore entry is added. **Removal date:** when the upstream distroless digest ships `libssl3t64` 3.5.10 or later, re-pin it and delete the `libssl` stage and its two `COPY` lines (the Dockerfile comment names them); until then the patch layer is deliberate drift |
 
 ## In-flight tasks
 
@@ -41,9 +47,21 @@ Updated on each task merge (the same PR that sets the roadmap row to `done (PR #
 | PBO-M2-8 | `test/m2-flake-detector` | #136 | merged | nightly `--repeat-each=5`, flaky report, `tests/quarantine.json` |
 | PBO-M2-9 | `test/m2-budgets` | #143 | merged | Lighthouse 13 median of 5 and script bytes, enforced on the runner baseline |
 | PBO-M2-10 | `test/m2-static-quality` | #138 | merged | knip, complexity and token ratchets, fast-check properties |
-| PBO-M2-11 | `test/m2-scorecard`, `docs/m2-progress` | #144, this PR | merged | `scripts/scorecard/run.ts`, nightly job; first evaluator run ([record](evaluator-run-2026-11-14.md)) |
+| PBO-M2-11 | `test/m2-scorecard`, `docs/m2-progress` | #144 | merged | `scripts/scorecard/run.ts`, nightly job; first evaluator run ([record](evaluator-run-2026-11-14.md)) |
 | PBO-M2-12 | `test/m2-contract-consumer` | #137 | merged | nightly contract consumer check, paired-API stub until the digest exists |
 | PBO-M2-13 | `spike/m2-lighthouse` | #145 (closed, spike) | done | result in the scorecard notes below |
+| PBO-M3-1 | `chore/m3-knip-findings` | #150 | merged (`bbbfc1f`) | knip findings and lint info removed |
+| PBO-M3-2 | `perf/m3-server-chart` | #154 | merged (`1487cdc`) | overview breakdown server-rendered, so `/` ships no chart library |
+| PBO-M3-3 | `feat/m3-audit-trail` | #159 | merged (`44d91f9`) | migration `0002`, runtime role `INSERT, SELECT` only on the audit table |
+| PBO-M3-4 | `feat/m3-csp-nonce` | #165 | merged (`5f1df05`) | per-request nonce CSP, HSTS, server-rendered theme cookie (ADR 0015) |
+| PBO-M3-5 | `feat/m3-route-states` | #158 (via #164 and #165) | merged (`0161d41`) | route-level `loading`, `error`, `not-found` and per-section streaming; the content reached `develop` through the stacked chain, not as a separate squash |
+| PBO-M3-6 | `feat/m3-ready-version` | #152 | merged (`7a90e0f`) | health and readiness report `version` (`APP_VERSION`) and `revision` (`APP_REVISION`); readiness adds `schema_version`, pinned to the latest migration by a unit test |
+| PBO-M3-7 | `feat/m3-locale` | #164 | merged (`a391c2d`) | one `es-419` locale, UTC dates, server-rendered document language |
+| PBO-M3-8 | `chore/m3-local-fonts` | #155 | merged (`b6ca40a`) | fonts self-hosted with `next/font/local` |
+| PBO-M3-9 | `docs/m3-diataxis`, `docs/m3-readme` | #161, #162 | merged (`56ff5d3`, `4734ac0`) | Diataxis layout, ADRs under `docs/decisions`, archived evidence, README rewrite and its check |
+| PBO-M3-10 | `chore/m3-contracts-snapshot` | #156 | merged (`7194848`) | contracts snapshot under `contracts/assistant-api` with a SHA-256 manifest |
+| PBO-M3-11 | none yet | none | todo | API ticket for the historical operations contract (PBO-D17); not opened |
+| PBO-M3-12 | `chore/pbo-m3-12-ratchets` | #172 | open | ratchet rebaseline and absolute 170 KB gate; conflicting with `develop`, needs a rebase |
 
 ## Scorecard snapshot (rubrics v2; P and R from the first independent evaluator run, D still planner estimates until the nightly scorecard covers them)
 
@@ -84,17 +102,17 @@ Measured at M2 (2026-11-14):
 
 | Repo | Milestone reached | Date | `develop` SHA (`main` SHA for main-only repos) | Resume pointer |
 |---|---|---|---|---|
-| portfolio | planning (M0 pending) | 2026-11-09 | `0a1ff56` (`origin/develop`) | `docs/master-plan/RESUME.md` |
-| portfolio-assistant-api | planning (M0 pending) | 2026-11-09 | `e749ca7` (`origin/develop`) | `docs/master-plan/RESUME.md` |
-| portfolio-backoffice | planning (M0 pending) | 2026-11-09 | `e356b13` (`origin/develop`) | `docs/master-plan/RESUME.md` |
-| pequeverso | planning (M0 pending) | 2026-11-09 | `cbf519c` (`origin/develop`) | `docs/master-plan/RESUME.md` |
-| pequeverso-assistant-api | planning (M0 pending) | 2026-11-09 | `6912579` (`origin/develop`) | `docs/master-plan/RESUME.md` |
-| pequeverso-backoffice | planning (M0 pending) | 2026-11-09 | `4d4fb96` (`origin/develop`) | `docs/master-plan/RESUME.md` |
-| vps-ops | planning (M0 pending) | 2026-11-09 | `f52c3e6` (`origin/main`) | `docs/master-plan/RESUME.md` |
-| pequeverso-marketing | planning (M0 pending) | 2026-11-09 | `7d26bf4` (`origin/main`) | `docs/master-plan/RESUME.md` |
-| dropshipping-ops | planning (M0 pending) | 2026-11-09 | `8ff0283` (`origin/main`) | `docs/master-plan/RESUME.md` |
+| portfolio | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `0a1ff56` (`origin/develop`) | `docs/master-plan/RESUME.md` |
+| portfolio-assistant-api | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `e749ca7` (`origin/develop`) | `docs/master-plan/RESUME.md` |
+| portfolio-backoffice | M2 reached; M3 in progress (last pushed tag `checkpoint/M1`) | 2026-12-05 | `4734ac0` (`origin/develop`) | `docs/master-plan/RESUME.md` |
+| pequeverso | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `cbf519c` (`origin/develop`) | `docs/master-plan/RESUME.md` |
+| pequeverso-assistant-api | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `6912579` (`origin/develop`) | `docs/master-plan/RESUME.md` |
+| pequeverso-backoffice | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `4d4fb96` (`origin/develop`) | `docs/master-plan/RESUME.md` |
+| vps-ops | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `f52c3e6` (`origin/main`) | `docs/master-plan/RESUME.md` |
+| pequeverso-marketing | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `7d26bf4` (`origin/main`) | `docs/master-plan/RESUME.md` |
+| dropshipping-ops | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `8ff0283` (`origin/main`) | `docs/master-plan/RESUME.md` |
 
-The ecosystem tracker (`engineering-standards/progress/ecosystem.md`, or `vps-ops` until that repo exists) is the source; SHAs are `git rev-parse origin/<branch>` after `git fetch -q` on 2026-11-09 (`main` for the main-only repos `vps-ops`, `pequeverso-marketing`, `dropshipping-ops`, OD-12).
+The ecosystem tracker (`engineering-standards/progress/ecosystem.md`, or `vps-ops` until that repo exists) is the source; SHAs are `git rev-parse origin/<branch>` after `git fetch -q` on 2026-11-09 (the portfolio-backoffice row was refreshed on 2026-12-05) (`main` for the main-only repos `vps-ops`, `pequeverso-marketing`, `dropshipping-ops`, OD-12).
 
 ## Milestone log
 

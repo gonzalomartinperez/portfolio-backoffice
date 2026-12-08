@@ -12,3 +12,10 @@ The master refactor (milestones M1-M7) integrates on `develop` (see
 [progress](docs/master-plan/progress.md)); the next version section is 2.0.0 at the M7 promotion.
 
 ## [Unreleased]
+
+### Changed
+
+- Migrations are versioned `NNNN_name.sql` files applied by a ledgered, locked, forward-only runner
+  (`schema_migrations`); `001-access.sql` and `002-audit.sql` became `0001_access.sql` and
+  `0002_audit.sql`, and `/api/ready` now reports `schema_version` `0002_audit` (ADR 0016). The deploy
+  command `node scripts/auth-migrate.ts` is unchanged and now logs how many files it applied.

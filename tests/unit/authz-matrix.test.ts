@@ -27,6 +27,8 @@ vi.mock("../../src/server/auth/runtime.ts", async () => {
   return { createAuthRuntime: () => harness.fakeAuthRuntime() };
 });
 
+const requestId = "00000000-0000-4000-8000-000000000000";
+
 test("the matrix lists exactly the pages, route handlers and Server Actions in src/", () => {
   const actual = [...enumerateSurface().keys()].sort();
   const listed = authzMatrix.map((row) => row.surface).sort();
@@ -45,13 +47,13 @@ test("the matrix lists exactly the pages, route handlers and Server Actions in s
 
 test("each surface calls its declared guard first (and public surfaces call none)", () => {
   const files = enumerateSurface();
-  const guards: Guard[] = ["getAccess", "requireAccess", "requireOwner"];
+  const guards: Guard[] = ["check", "requireSession", "authorize"];
   for (const row of authzMatrix) {
     const source = read(files.get(row.surface) ?? "");
     for (const guard of guards)
       assert.equal(
         new RegExp(`\\b${guard}\\(`).test(source),
-        // requireOwner/requireAccess are built on getAccess inside session.ts only.
+        // authorize/requireSession are built on check/getSession inside src/server/dal only.
         guard === row.guard,
         `${row.surface}: expected ${row.guard}, ${guard} presence differs`,
       );
@@ -95,11 +97,12 @@ beforeEach(() => {
 });
 
 test("page guards and Server Actions follow the matrix for every principal, including unverified email", async () => {
-  const session = await import("../../src/server/auth/session.ts");
+  const session = await import("../../src/server/dal/session.ts");
+  const authorization = await import("../../src/server/dal/authorize.ts");
   const actions = await import("../../src/server/auth/actions.ts");
   const guardCalls: Record<string, () => Promise<unknown>> = {
-    requireAccess: session.requireAccess,
-    requireOwner: session.requireOwner,
+    requireSession: session.requireSession,
+    authorize: () => authorization.authorize("access:manage"),
   };
   const form = new FormData();
   form.set("email", "New.Viewer@example.test");
@@ -148,8 +151,8 @@ test("page guards and Server Actions follow the matrix for every principal, incl
   resetAuthState("owner");
   await actionCalls["action src/server/auth/actions.ts#inviteUser"]?.();
   await actionCalls["action src/server/auth/actions.ts#revokeAccess"]?.();
-  assert.deepEqual(authState.invites, [["user-1", "new.viewer@example.test"]]);
-  assert.deepEqual(authState.revokes, [["user-1", "member-1", "member"]]);
+  assert.deepEqual(authState.invites, [["user-1", "new.viewer@example.test", requestId]]);
+  assert.deepEqual(authState.revokes, [["user-1", "member-1", "member", requestId]]);
 });
 
 test("GET /api/operations answers 401 without membership and never caches", async () => {

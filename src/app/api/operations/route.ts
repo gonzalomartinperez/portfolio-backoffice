@@ -1,11 +1,9 @@
-import { getAccess } from "../../../server/auth/session";
-import { loadOperations } from "../../../server/operations";
+import { check } from "../../../server/dal/authorize";
+import { loadOperationsFor } from "../../../server/dal/overview";
 export const dynamic = "force-dynamic";
 export async function GET() {
-  let access: Awaited<ReturnType<typeof getAccess>>;
-  try {
-    access = await getAccess();
-  } catch {
+  const decision = await check("operations:read");
+  if (!decision.ok && decision.reason === "unavailable")
     return Response.json(
       { code: "unavailable" },
       {
@@ -13,13 +11,15 @@ export async function GET() {
         headers: { "Cache-Control": "private, no-store", Vary: "Cookie" },
       },
     );
-  }
-  if (!access)
+  if (!decision.ok)
     return Response.json(
-      { code: "unauthorized" },
-      { status: 401, headers: { "Cache-Control": "private, no-store" } },
+      { code: decision.reason === "forbidden" ? "forbidden" : "unauthorized" },
+      {
+        status: decision.reason === "forbidden" ? 403 : 401,
+        headers: { "Cache-Control": "private, no-store" },
+      },
     );
-  const result = await loadOperations();
+  const result = await loadOperationsFor(decision.access);
   return Response.json(result, {
     status: result.kind === "available" ? 200 : 503,
     headers: { "Cache-Control": "private, no-store", Vary: "Cookie" },

@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { available } from "./support/fixture.ts";
 
 // PBO-M2-4: visual regression of the CURRENT (pre-redesign) UI, the safety net for M3-M4. Runs
-// only with VISUAL=1 in the pinned Playwright container (docs/ci.md), on a fresh fixture
+// only with VISUAL=1 in the pinned Playwright container (docs/reference/ci.md), on a fresh fixture
 // database before any journey creates invitations. Baselines are labelled pre-redesign and are
 // re-approved at M5.
 const viewports = {
@@ -26,7 +26,7 @@ const viewer: Case[] = [
 const owner: Case[] = [{ name: "access", path: "/access", locales: ["en", "es"] }];
 const anonymous: Case[] = [
   { name: "sign-in", path: "/sign-in", locales: ["en", "es"] },
-  { name: "privacy", path: "/privacy", locales: ["en"] },
+  { name: "privacy", path: "/privacy", locales: ["en", "es"] },
 ];
 
 async function capture(page: Page, { name, path }: Case, locale: "en" | "es") {
@@ -43,6 +43,14 @@ async function capture(page: Page, { name, path }: Case, locale: "en" | "es") {
           document.documentElement.dataset.theme = value;
         }, theme);
         await page.evaluate(() => document.fonts.ready);
+        // The daily chart loads its library when its box nears the viewport (PBO-M6A-1): bring it
+        // in, wait for the drawn chart, then return to the top so the capture matches the baseline.
+        const daily = page.locator("#report-daily");
+        if (await daily.count()) {
+          await daily.scrollIntoViewIfNeeded();
+          await expect(page.locator(".recharts-surface")).toBeVisible();
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
         await expect.soft(page).toHaveScreenshot(`${name}-${locale}-${theme}-${viewport}.png`, {
           fullPage: true,
           timeout: 20_000,
