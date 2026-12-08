@@ -222,7 +222,7 @@ and on pull requests that change the detector itself.
 
 ## Static quality ratchets
 
-`npm run quality:static` runs after `npm run check` in the `static` job and measures three things
+`npm run quality:static` runs after `npm run check` in the `static` job and measures these things
 that may only improve. Baselines are committed; a count that rises, or a new location, fails.
 
 - **knip** (`knip.json`, `npm run knip`): unused files, exports, types and dependencies. The
@@ -242,6 +242,13 @@ that may only improve. Baselines are committed; a count that rises, or a new loc
   `theme.css`). `quality/ratchets/kit.json` holds `adopted`: `false` until that kit exists (no lock
   may exist, the check reports "not adopted"); once `true`, a missing lock fails. `--source <dir>`
   compares the lock with a kit checkout.
+- **Arbitrary values** (guard G10, `scripts/check-arbitrary-values.ts`, ADR 0011): reads every
+  `ts`, `tsx`, `js` and `css` file under `src/` the way Tailwind scans it. A colour in a bracket
+  value (hex, colour function or CSS colour name) and an arbitrary property (`[mask-type:alpha]`)
+  always fail. Any other number-bearing arbitrary value (`py-[0.85rem]`, `z-[9999]`) passes only if
+  `quality/ratchets/arbitrary-values.json` lists its file, exact value, occurrence count and
+  reason; more occurrences, fewer occurrences and an entry that matches nothing all fail, so the
+  allowlist only shrinks.
 
 Ratchets only tighten: when a check prints a hint that a number fell, lower it in the JSON file
 in the same PR (`node scripts/check-static-ratchets.ts --write` rewrites `static.json` and
