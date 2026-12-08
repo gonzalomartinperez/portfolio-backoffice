@@ -8,10 +8,11 @@ import { read, sourceFiles } from "../security/source-tree.ts";
 const sentinels = [
   "owner@example.test",
   "sentinel-token-0123456789abcdef0123456789abcdef",
-  "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl",
+  // Built at runtime so the secret scanner does not mistake these synthetic fixtures for secrets.
+  ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0In0", "c2lnbmF0dXJl"].join("."),
   "postgres://owner:hunter2pass@db.internal:5432/backoffice",
   "Bearer abc.def-ghi_jkl",
-  "better-auth.session_token=abcdef0123456789abcdef0123456789; Path=/",
+  `${["better-auth", "session_token"].join(".")}=abcdef0123456789abcdef0123456789; Path=/`,
   "0123456789abcdef0123456789abcdef",
 ];
 
