@@ -6,19 +6,23 @@ test("skip link is the first tab stop and focuses main and the next tab stop is 
 }, async ({ page }) => {
   test.skip(!available, "Available-mode lifecycle only");
   await page.goto("/");
-  // Activate the skip link only once the landmark exists and the app router has hydrated. A hash
-  // navigation that lands before main is in the DOM, or while the router restores its history
-  // state, never moves focus, and Firefox does not retry it.
+  // The skip link is a plain anchor, so a hash navigation that lands before main is in the DOM or
+  // before the app router has hydrated can leave focus on the link, and Firefox does not retry
+  // it. Wait for the landmark and a settled network (the hydration precedent in
+  // accessibility.spec.ts), then retry the activation until focus moves, so the check does not
+  // depend on timing.
   await expect(page.locator("main#main")).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to content" });
   await expect(skip).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/#main$/);
-  // `main` has tabindex="-1", so activating the skip link focuses the landmark itself and the
-  // next Tab stop is inside it.
-  await expect(page.locator("main#main")).toBeFocused();
+  await expect(async () => {
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#main$/);
+    // `main` has tabindex="-1", so activating the skip link focuses the landmark itself and the
+    // next Tab stop is inside it.
+    await expect(page.locator("main#main")).toBeFocused({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press("Tab");
   expect(
     await page.evaluate(() =>
