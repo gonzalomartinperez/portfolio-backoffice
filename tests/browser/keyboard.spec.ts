@@ -6,6 +6,11 @@ test("skip link is the first tab stop and focuses main and the next tab stop is 
 }, async ({ page }) => {
   test.skip(!available, "Available-mode lifecycle only");
   await page.goto("/");
+  // Activate the skip link only once the landmark exists and the app router has hydrated. A hash
+  // navigation that lands before main is in the DOM, or while the router restores its history
+  // state, never moves focus, and Firefox does not retry it.
+  await expect(page.locator("main#main")).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to content" });
   await expect(skip).toBeFocused();
