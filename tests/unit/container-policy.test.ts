@@ -168,7 +168,7 @@ test("run flag parsing converts memory units and CPU shares", () => {
 });
 
 test("hardening bypasses: comment continuations, aliases, host network, socket and swap", () => {
-  const base = longRun.replace("docker run -d", "docker run -d");
+  const base = longRun;
   assert.equal(detachedRunCommands("# note \\\ndocker run -d img").length, 1);
   assert.equal(detachedRunCommands("docker run --detach=true img").length, 1);
   for (const [from, to] of [
