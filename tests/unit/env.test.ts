@@ -16,6 +16,7 @@ const authEnv = {
 test("an empty environment yields the documented defaults", () => {
   assert.deepEqual(readEnv({}), {
     nodeEnv: undefined,
+    logLevel: undefined,
     build: { version: "unknown", revision: "unknown" },
     kitEnabled: false,
     operations: {

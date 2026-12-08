@@ -13,7 +13,7 @@ release tag in a comment.
 | docs | shared `docs.yml` | every run (`base`) | markdownlint (`.markdownlint-cli2.jsonc`) and lychee offline link and fragment check |
 | security | shared `security.yml` | every run (`base`) | zizmor, actionlint, gitleaks and dependency review with the licence allow-list |
 | static | this repository | docs, harness, code, contract, workflow | Frozen installs, both `npm audit` runs, `npm run check` (format, lint, types, Vitest unit/contract/architecture tests with the coverage floors of `quality/ratchets/coverage.json`, docs, licences, skills, public-file and history secret scan) and generated-contract drift |
-| database | this repository | code, contract, workflow | Unit and `integration` Vitest projects with coverage (`npm run test:coverage`, Testcontainers PostgreSQL 18, digest pinned); on pull requests the diff coverage gate (`scripts/diff-coverage.ts`): changed executable lines of TypeScript modules under `src/` outside `src/app/` need 90 % on auth and DAL code and 80 % elsewhere (`.tsx` joins with the component project) |
+| database | this repository | code, contract, workflow | Unit and `integration` Vitest projects with coverage (`npm run test:coverage`, Testcontainers PostgreSQL 18, digest pinned); on pull requests the diff coverage gate (`scripts/diff-coverage.ts`): changed executable lines of TypeScript modules under `src/` outside `src/app/` need 90 % on auth and DAL code and 80 % elsewhere (`.tsx` joins with the component project; until then changed `.tsx` and `src/app/` lines that unit and integration tests never run are listed as a non-failing notice) |
 | component | this repository | code, contract, workflow | The `component` Vitest project (Browser Mode, Playwright provider, headless Chromium and WebKit) against `tests/component/**/*.test.tsx`; browsers installed with `playwright install --with-deps --only-shell chromium webkit`; no PostgreSQL. A second step, `npm run test:component:coverage`, reruns the project in Chromium only with V8 coverage (the V8 provider needs the Chrome DevTools Protocol, which WebKit lacks) and uploads `component-coverage` (lcov and summary, seven days). Measure only: no gate consumes it yet |
 | build | this repository | code, contract, workflow | Build the image once as a tarball artifact with its SHA-256; file-listing and secret checks before upload |
 | scan | this repository | code, contract, workflow | Load that tarball; container-structure-test, dockle, Grype (fixable HIGH/CRITICAL fail) and a Syft CycloneDX SBOM artifact |
@@ -251,11 +251,15 @@ is `tests/security/auth-harness.ts`, a scripted Better Auth runtime):
   export in `src/` (and fails if a Pages Router directory appears) and fails when
   `tests/security/authz-matrix.ts` lacks one or lists one that no longer exists. Each guarded
   surface must call its guard as its first await and have a behavioral probe. It runs the real
-  `requireAccess`, `requireOwner`, `inviteUser`, `revokeAccess` and `GET /api/operations` as
+  `requireSession`, `authorize`, `inviteUser`, `revokeAccess` and `GET /api/operations` as
   anonymous, unverified-email, revoked, viewer and owner. Actions are keyed by module path and
   export name, and duplicate identities fail. Page bodies are not executed in unit tests:
   branch-dependent guards (for example behind a query parameter) are covered only by the
   first-await rule and the browser journeys.
+- `tests/unit/action-pipeline.test.ts` is guard G9 (`scripts/check-actions.ts`): every `"use server"`
+  export must `await authorize("<resource>:manage")` as a top-level statement before any other
+  await, with negative fixtures for skipped, conditional, short-circuit, un-awaited, shadowed and
+  read-permission forms. `tests/unit/dal.test.ts` proves every DAL loader authorizes before it reads.
 - `tests/unit/security-headers.test.ts` pins the proxy and per-handler headers at the unit level
   (proxy and handler layers; it does not exercise the wire or the merged Next response). The
   proxy matcher is checked with Next's `unstable_doesMiddlewareMatch` against every enumerated

@@ -1,7 +1,7 @@
 import { readBoundedJson } from "../../../shared/http/bounded-json.ts";
 import { serviceEndpoint } from "../../../shared/http/service-endpoint.ts";
-import type { FeedbackReadPort } from "../application/read-feedback.ts";
-import { parseFeedback } from "./feedback-validate.ts";
+import type { FeedbackReadPort } from "../application/get-feedback.ts";
+import { parseFeedback } from "./validate.ts";
 
 type FeedbackRead = Awaited<ReturnType<FeedbackReadPort["read"]>>;
 

@@ -8,9 +8,12 @@ Presentation receives allowlisted view data, never private URLs, tokens or diagn
 - `operations/application`: a small read port; no React, Next or concrete networking.
 - `operations/adapters`: private HTTP policy, bounded UTF-8 JSON and explicit wire mapping.
 - `operations/presentation`: server dashboard and intentional client preference controls.
-- `auth/domain`, `auth/application`: pure locale/access policy and narrow access/browser-session ports.
+- `feedback/*`: the assistant-feedback summary, split out of operations (own domain, read use case `getFeedback`, bounded HTTP adapter, Ajv validator, server presentation).
+- `auth/domain`, `auth/application`: pure locale/access/permission policy (including the invitation status rule, with the clock passed in) and narrow access, directory (`listAccess`) and browser-session ports.
+- `shared/metric`: `Metric<T>` (available or unavailable, never zero) and `ratio`, the only shared module the pure layers may import (guard test in `tests/unit/boundaries.test.ts`).
 - `auth/adapters`, `auth/presentation`: PostgreSQL/SDK mapping and account UI.
-- `server`: private configuration, session guards and operations/analytics composition.
+- `server`: private configuration, the composition root and the Data Access Layer.
+- `server/dal`: the only door to protected data (see below).
 - `shared/ui`: owned semantic primitives.
 
 Dependency tests inspect static, dynamic and type-only imports. Pure layers cannot depend
@@ -38,6 +41,27 @@ Former implementation source and detailed streaming architecture remain availabl
 Historical screenshots remain labeled. Retired chat coverage now belongs to the portfolio;
 backoffice authentication, operations, dependency policy and boundary checks remain here.
 
+## Data Access Layer and action pipeline
+
+`server/dal/` is where authorization is enforced, next to the data, so a layout check is never the
+only gate. `session.ts` resolves the live session (`getSession`, memoized per request; the cookie
+cache stays disabled) and `requireSession` redirects anonymous requests. `authorize.ts` exports
+`authorize(permission)`: a live session whose role holds the permission, otherwise a redirect.
+The permission lattice is pure domain code in `auth/domain/permissions.ts`. One loader per view
+(`overview.ts`, `feedback.ts`, `analytics.ts`, `access.ts`) calls `authorize` first and then the container, so
+pages and route handlers import `server/dal` for protected reads and never an adapter or the
+store (guard G2 enforces the page side from PBO-M4-6). `check(permission)` is the non-redirecting
+form for route handlers, which answer 401, 403 or 503 instead of redirecting; `getSession` is
+memoized per React render only, so routes and actions look the session up once more, which is safe
+because the use case rechecks membership inside the write transaction. The lowest-level readers (`server/operations.ts`, `server/analytics.ts`) stay free of
+session logic so their payload and privacy tests keep running without a session.
+
+Every Server Action follows one pipeline: validate input, `await authorize(permission)`, call the
+use case (which still rechecks the owner inside the write transaction), then revalidate. Guard
+G9 (`scripts/check-actions.ts`, `tests/unit/action-pipeline.test.ts`) enumerates the `"use server"`
+modules and fails when an exported action does not `await authorize(...)` as a top-level
+statement, with negative fixtures for the skipped, conditional, un-awaited and impostor forms.
+
 ## Access management without framework coupling
 
 `auth/domain/access.ts` owns access values, revocation targets and email policy.
@@ -46,7 +70,7 @@ backoffice authentication, operations, dependency policy and boundary checks rem
 FormData, environment variables or concrete adapters. Discriminated outcomes distinguish
 success, invalid input, forbidden access and unavailable persistence.
 
-`server/auth/actions.ts` is a Next transport boundary: obtain live membership, decode FormData,
+`server/auth/actions.ts` is a Next transport boundary: authorize against live membership, decode FormData,
 call the injected operation, format the approved invitation destination and revalidate
 only after success. `server/auth/session.ts` / `server/auth/runtime.ts` compose the session and PostgreSQL
 adapters. `auth/adapters/store.ts` implements the port structurally and reauthorizes the owner inside

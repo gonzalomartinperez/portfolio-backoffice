@@ -5,14 +5,15 @@ import styles from "../../../features/analytics/presentation/report.module.css";
 import { reportCopy } from "../../../features/analytics/presentation/report-copy";
 import { ReportFilters } from "../../../features/analytics/presentation/report-filters";
 import { Preferences } from "../../../features/operations/presentation/preferences";
-import { loadAnalyticsView } from "../../../server/analytics";
-import { getAuthLocale, getThemePreference, requireAccess } from "../../../server/auth/session";
+import { getAuthLocale, getThemePreference } from "../../../server/auth/session";
+import { loadAnalytics } from "../../../server/dal/analytics";
+import { requireSession } from "../../../server/dal/session";
 import { environment } from "../../../server/env.ts";
 import { ButtonLink } from "../../../shared/ui/button-link";
 import { languageTag } from "../../../shared/ui/intl.ts";
 
 type Locale = keyof typeof productCopy;
-type View = Awaited<ReturnType<typeof loadAnalyticsView>>;
+type View = Awaited<ReturnType<typeof loadAnalytics>>;
 type Text = (typeof productCopy)[Locale];
 type ReportText = (typeof reportCopy)[Locale];
 
@@ -111,10 +112,10 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireAccess();
+  await requireSession();
   const params = await searchParams;
   const locale = await pageLocale(params.locale);
-  const view = await loadAnalyticsView(params);
+  const view = await loadAnalytics(params);
   const t = productCopy[locale];
   const reportText = reportCopy[locale];
   const legacy = view.kind === "legacy";

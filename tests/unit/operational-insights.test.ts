@@ -6,6 +6,7 @@ import {
   selectTraces,
   summarizeOperations,
 } from "../../src/features/operations/domain/insights.ts";
+import { available, ratio, unavailable } from "../../src/shared/metric/metric.ts";
 import { operationalPayload } from "../fixtures/operations.ts";
 
 const snapshot = parseOperationalSnapshot(operationalPayload);
@@ -16,7 +17,7 @@ test("summary keeps reservations, settlement and unclassified outcomes distinct"
     executions: { ...snapshot.executions, total: 26 },
   });
   assert.equal(result.unclassified, 2);
-  assert.equal(result.completionShare, 20 / 26);
+  assert.deepEqual(result.completionShare, available(20 / 26));
   assert.equal(result.accountedUsd, 0.03);
   assert.equal(result.remainingUsd, 9.97);
   assert.equal(snapshot.executions.total, 24);
@@ -33,8 +34,8 @@ test("zero observations and zero budget do not invent percentages", () => {
     },
     usage: { ...snapshot.usage, budgetUsd: 0 },
   });
-  assert.equal(result.completionShare, null);
-  assert.equal(result.budgetShare, null);
+  assert.deepEqual(result.completionShare, unavailable);
+  assert.deepEqual(result.budgetShare, unavailable);
   assert.equal(result.remainingUsd, 0);
 });
 test("overspending remains visible instead of being clamped in the model", () => {
@@ -42,7 +43,7 @@ test("overspending remains visible instead of being clamped in the model", () =>
     ...snapshot,
     usage: { ...snapshot.usage, budgetUsd: 10, settledUsd: 11, reservedUsd: 1 },
   });
-  assert.equal(result.budgetShare, 1.2);
+  assert.deepEqual(result.budgetShare, available(1.2));
   assert.equal(result.accountedUsd, 12);
   assert.equal(result.remainingUsd, 0);
 });
@@ -76,4 +77,11 @@ test("Grafana links accept configured dashboard destinations without URL credent
     "x".repeat(2049),
   ])
     assert.equal(validateGrafanaDestination(candidate), null);
+});
+
+test("a ratio is unavailable, never zero, when nothing was observed", () => {
+  assert.deepEqual(ratio(0, 0), unavailable);
+  assert.deepEqual(ratio(5, -1), unavailable);
+  assert.deepEqual(ratio(0, 4), available(0));
+  assert.deepEqual(ratio(1, 4), available(0.25));
 });

@@ -1,3 +1,5 @@
+import { type Metric, ratio } from "../../../shared/metric/metric.ts";
+
 export interface FeedbackSnapshot {
   observedAt: string;
   up: number;
@@ -7,7 +9,6 @@ export type FeedbackRead =
   | { kind: "disabled" }
   | { kind: "unavailable" }
   | { kind: "available"; snapshot: FeedbackSnapshot };
-export function helpfulShare(snapshot: FeedbackSnapshot): number | null {
-  const total = snapshot.up + snapshot.down;
-  return total ? snapshot.up / total : null;
+export function helpfulShare(snapshot: FeedbackSnapshot): Metric<number> {
+  return ratio(snapshot.up, snapshot.up + snapshot.down);
 }

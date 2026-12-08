@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import "../../src/app/style.css";
-import { parseFeedback } from "../../src/features/operations/adapters/feedback-validate.ts";
-import type { FeedbackRead } from "../../src/features/operations/domain/feedback.ts";
-import { FeedbackOverview } from "../../src/features/operations/presentation/feedback.tsx";
+import { parseFeedback } from "../../src/features/feedback/adapters/validate.ts";
+import type { FeedbackRead } from "../../src/features/feedback/domain/feedback.ts";
+import { FeedbackOverview } from "../../src/features/feedback/presentation/feedback.tsx";
 import { feedbackPayload } from "../fixtures/feedback.ts";
 
 function available(overrides: Partial<typeof feedbackPayload> = {}): FeedbackRead {

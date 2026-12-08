@@ -47,13 +47,13 @@ test("the matrix lists exactly the pages, route handlers and Server Actions in s
 
 test("each surface calls its declared guard first (and public surfaces call none)", () => {
   const files = enumerateSurface();
-  const guards: Guard[] = ["getAccess", "requireAccess", "requireOwner"];
+  const guards: Guard[] = ["check", "requireSession", "authorize"];
   for (const row of authzMatrix) {
     const source = read(files.get(row.surface) ?? "");
     for (const guard of guards)
       assert.equal(
         new RegExp(`\\b${guard}\\(`).test(source),
-        // requireOwner/requireAccess are built on getAccess inside session.ts only.
+        // authorize/requireSession are built on check/getSession inside src/server/dal only.
         guard === row.guard,
         `${row.surface}: expected ${row.guard}, ${guard} presence differs`,
       );
@@ -97,11 +97,12 @@ beforeEach(() => {
 });
 
 test("page guards and Server Actions follow the matrix for every principal, including unverified email", async () => {
-  const session = await import("../../src/server/auth/session.ts");
+  const session = await import("../../src/server/dal/session.ts");
+  const authorization = await import("../../src/server/dal/authorize.ts");
   const actions = await import("../../src/server/auth/actions.ts");
   const guardCalls: Record<string, () => Promise<unknown>> = {
-    requireAccess: session.requireAccess,
-    requireOwner: session.requireOwner,
+    requireSession: session.requireSession,
+    authorize: () => authorization.authorize("access:manage"),
   };
   const form = new FormData();
   form.set("email", "New.Viewer@example.test");

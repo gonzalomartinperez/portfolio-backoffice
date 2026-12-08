@@ -13,6 +13,8 @@ export default defineConfig({
       "tests/unit/bounded-json.test.ts",
       "tests/unit/browser-session.test.ts",
       "tests/unit/manage-access.test.ts",
+      "tests/unit/dal.test.ts",
+      "tests/unit/list-access.test.ts",
       "tests/unit/feedback.test.ts",
       "tests/unit/operational-insights.test.ts",
       "tests/unit/product-analytics.test.ts",

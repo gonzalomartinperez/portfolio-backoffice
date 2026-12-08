@@ -7,6 +7,7 @@ export type EnvSource = Readonly<Record<string, string | undefined>>;
 
 export interface Env {
   nodeEnv: string | undefined;
+  logLevel: string | undefined;
   build: { version: string; revision: string };
   // `/__kit` gallery guard: development, or the test fixture sets BACKOFFICE_KIT=enabled.
   kitEnabled: boolean;
@@ -23,6 +24,7 @@ export interface Env {
 export function readEnv(source: EnvSource): Env {
   return {
     nodeEnv: source.NODE_ENV,
+    logLevel: source.LOG_LEVEL,
     build: {
       version: source.APP_VERSION || "unknown",
       revision: source.APP_REVISION || "unknown",

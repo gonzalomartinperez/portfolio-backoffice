@@ -7,7 +7,7 @@ import {
 import { callbackResponse } from "../../src/features/auth/adapters/callback-response.ts";
 import { revokeViewerAccess } from "../../src/features/auth/application/manage-access.ts";
 import type { Access } from "../../src/features/auth/domain/access.ts";
-import { parseFeedback } from "../../src/features/operations/adapters/feedback-validate.ts";
+import { parseFeedback } from "../../src/features/feedback/adapters/validate.ts";
 import { validateGrafanaDestination } from "../../src/features/operations/adapters/grafana-link.ts";
 import { selectTraces } from "../../src/features/operations/domain/insights.ts";
 import type { ExecutionTrace } from "../../src/features/operations/domain/models.ts";

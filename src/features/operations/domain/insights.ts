@@ -1,16 +1,17 @@
+import { ratio } from "../../../shared/metric/metric.ts";
 import type { ExecutionTrace, OperationalSnapshot, RunOutcome } from "./models.ts";
 
 export function summarizeOperations(snapshot: OperationalSnapshot) {
   const { executions, usage } = snapshot;
   const accountedUsd = usage.settledUsd + usage.reservedUsd;
   return {
-    completionShare: executions.total > 0 ? executions.completed / executions.total : null,
+    completionShare: ratio(executions.completed, executions.total),
     unclassified: Math.max(
       0,
       executions.total - executions.completed - executions.cancelled - executions.failed,
     ),
     accountedUsd,
-    budgetShare: usage.budgetUsd > 0 ? accountedUsd / usage.budgetUsd : null,
+    budgetShare: ratio(accountedUsd, usage.budgetUsd),
     remainingUsd: Math.max(0, usage.budgetUsd - accountedUsd),
   };
 }
