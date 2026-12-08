@@ -38,14 +38,15 @@ function view(
 const card = (name: string) => page.getByRole("heading", { name, exact: true });
 
 describe("Dashboard with available data", () => {
-  test("has one main landmark, one h1 and a labelled account navigation", async () => {
+  test("leaves the main landmark to the layout, has one h1 and a labelled account navigation", async () => {
     await view(available());
-    await expect.element(page.getByRole("main")).toHaveAttribute("lang", "en-US");
+    expect(document.querySelector(".operations-shell")?.getAttribute("lang")).toBe("en-US");
     await expect
       .element(page.getByRole("heading", { level: 1 }))
       .toHaveTextContent("Portfolio operations");
     await expect.element(page.getByRole("navigation", { name: "Account" })).toBeVisible();
-    expect(document.querySelectorAll("main")).toHaveLength(1);
+    // The root layout's MainLandmark is the single main#main; the page must not add a second one.
+    expect(document.querySelectorAll("main")).toHaveLength(0);
   });
 
   test("shows measured values inside the card named by each heading", async () => {
@@ -216,7 +217,7 @@ describe("Dashboard without a snapshot", () => {
 
   test("Spanish copy is used end to end", async () => {
     await view({ kind: "unavailable", reason: "contract", checkedAt }, { locale: "es" });
-    await expect.element(page.getByRole("main")).toHaveAttribute("lang", "es-419");
+    expect(document.querySelector(".operations-shell")?.getAttribute("lang")).toBe("es-419");
     await expect
       .element(page.getByRole("heading", { name: "Operaciones del portfolio" }))
       .toBeVisible();

@@ -1,34 +1,63 @@
 import { expect, type Page, test } from "@playwright/test";
 import { available } from "./support/fixture.ts";
 
+/** Tab reaches the skip link first and Enter moves focus to main (a plain hash navigation). */
+async function activateSkipLink(page: Page) {
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main$/);
+  // `main` has tabindex="-1", so activating the link focuses the landmark itself.
+  await expect(page.locator("main#main")).toBeFocused();
+}
+
+const focusInsideMain = (page: Page) =>
+  page.evaluate(() => document.querySelector("main#main")?.contains(document.activeElement));
+
+// The skip link is a server-rendered `<a href="#main">`: the browser resolves the hash when the
+// link is activated, so `main#main` must be in the document whenever the link is. The root layout
+// renders both, so the target exists in the first flushed shell, before the streamed page and
+// before hydration. Before, each page owned its `main`, which did not exist while the operations
+// pages streamed behind loading.tsx, and Firefox left focus on the link (nightly run 47949911700).
 test("skip link is the first tab stop and focuses main and the next tab stop is inside it", {
   tag: "@viewer",
 }, async ({ page }) => {
   test.skip(!available, "Available-mode lifecycle only");
   await page.goto("/");
-  // The skip link is a plain anchor, so a hash navigation that lands before main is in the DOM or
-  // before the app router has hydrated can leave focus on the link, and Firefox does not retry
-  // it. Wait for the landmark and a settled network (the hydration precedent in
-  // accessibility.spec.ts), then retry the activation until focus moves, so the check does not
-  // depend on timing.
-  await expect(page.locator("main#main")).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  // No retry, no wait for hydration or network idle: the target is in the first shell and is never
+  // replaced, so the activation cannot land on nothing. Wait only for the page content so the next
+  // Tab stop below has something to reach.
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await activateSkipLink(page);
   await page.keyboard.press("Tab");
-  const skip = page.getByRole("link", { name: "Skip to content" });
-  await expect(skip).toBeFocused();
-  await expect(async () => {
-    await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/#main$/);
-    // `main` has tabindex="-1", so activating the skip link focuses the landmark itself and the
-    // next Tab stop is inside it.
-    await expect(page.locator("main#main")).toBeFocused({ timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
-  await page.keyboard.press("Tab");
-  expect(
-    await page.evaluate(() =>
-      document.querySelector("main#main")?.contains(document.activeElement),
-    ),
-  ).toBe(true);
+  expect(await focusInsideMain(page)).toBe(true);
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("skip link moves focus to main and the next tab stop is inside it", {
+    tag: "@anonymous",
+  }, async ({ page }) => {
+    await page.goto("/privacy");
+    await activateSkipLink(page);
+    await page.keyboard.press("Tab");
+    expect(await focusInsideMain(page)).toBe(true);
+  });
+
+  // Without a script React never reveals a page that streamed in after the first flush, so
+  // depending on timing the document is the loading fallback or the settled page. Either way the
+  // layout's main is the target, which is what this checks. The streaming state itself is
+  // asserted deterministically in tests/component/main-landmark.test.tsx.
+  test("skip link works on the streamed operations page in either state", {
+    tag: "@viewer",
+  }, async ({ page }) => {
+    test.skip(!available, "Available-mode lifecycle only");
+    await page.goto("/");
+    await expect(page.locator("main#main")).toHaveCount(1);
+    await activateSkipLink(page);
+    await expect(page.locator("main")).toHaveCount(1);
+  });
 });
 
 /** Tabs to the first control in main and checks it shows a visible focus indicator. */
