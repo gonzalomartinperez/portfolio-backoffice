@@ -193,3 +193,15 @@ test("main rejects empty results, bad options and a bad slack", () => {
   writeFileSync(path, JSON.stringify({ slackMinutes: "soon", baseline: {} }));
   assert.throws(() => main(["--runs", "1"], fetch(5), path), /slackMinutes/);
 });
+
+test("--out writes the readings as JSON, even when the baseline file is missing", () => {
+  const { path, fetch } = fixture({ code: { p50Minutes: 8, p95Minutes: 8 } });
+  const out = join(mkdtempSync(join(tmpdir(), "cid-")), "ci-duration.json");
+  assert.equal(main(["--runs", "1", "--out", out], fetch(8), path), 0);
+  const written = JSON.parse(readFileSync(out, "utf8"));
+  assert.equal(written.readings.code.p50Minutes, 8);
+  assert.equal(written.runs, 1);
+  const lost = join(mkdtempSync(join(tmpdir(), "cid-")), "ci-duration.json");
+  assert.throws(() => main(["--runs", "1", "--out", lost], fetch(8), `${path}.missing`));
+  assert.equal(JSON.parse(readFileSync(lost, "utf8")).readings.code.p50Minutes, 8);
+});

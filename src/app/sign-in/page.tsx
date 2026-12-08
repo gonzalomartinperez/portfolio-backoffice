@@ -18,7 +18,7 @@ export default async function SignInPage({
   const available = await readiness();
   const copy = authCopy[locale];
   return (
-    <main id="main" tabIndex={-1} lang={languageTag(locale)} className={page()}>
+    <div lang={languageTag(locale)} className={page()}>
       <SignIn locale={locale} unavailable={!available} />
       <p>
         <a href={`/privacy?locale=${locale}`}>
@@ -36,6 +36,6 @@ export default async function SignInPage({
           </p>
         )
       )}
-    </main>
+    </div>
   );
 }

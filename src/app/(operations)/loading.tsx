@@ -1,8 +1,8 @@
 import { getDocumentLocale } from "#server/auth/session.ts";
 import { routeStateCopy, SectionSkeleton } from "#shared/ui/route-states.tsx";
 
-// Not a <main>: while the page streams in, React keeps this fallback next to the incoming page,
-// whose own main#main must stay the only main landmark and skip-link target.
+// Not a <main>: the root layout owns the single main#main (the skip link target), so this fallback
+// and the page that replaces it render only content inside it.
 export default async function Loading() {
   const locale = await getDocumentLocale();
   return (

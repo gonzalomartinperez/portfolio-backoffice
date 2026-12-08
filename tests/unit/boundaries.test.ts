@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "vitest";
 import {
   boundaryErrors as allBoundaryErrors,
@@ -7,6 +10,7 @@ import {
   moduleGraphErrors,
   PROCESS_ENV_ALLOWED,
   processEnvReads,
+  treeErrors,
 } from "../../scripts/check-boundaries.ts";
 
 // The subpath-import rule (guards.ts) has its own test; these cases exercise the layer rules.
@@ -354,4 +358,22 @@ test("G2 keeps app routes and pages behind server, presentation, entry and share
     boundaryErrors("src/features/auth/adapters/store.ts", 'import { Pool } from "pg"'),
     [],
   );
+});
+
+test("the CLI exits 0 on a clean tree and 1 with the violation when a layer is crossed", () => {
+  assert.deepEqual(treeErrors(), []);
+  const script = path.resolve("scripts/check-boundaries.ts");
+  const root = mkdtempSync(path.join(tmpdir(), "boundaries-"));
+  try {
+    const layer = path.join(root, "src/features/auth/domain");
+    mkdirSync(layer, { recursive: true });
+    const run = () => spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" });
+    assert.equal(run().status, 0);
+    writeFileSync(path.join(layer, "value.ts"), 'import "react"\n');
+    const result = run();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /domain dependency/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

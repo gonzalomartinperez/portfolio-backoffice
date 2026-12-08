@@ -45,8 +45,9 @@ no defaults, no meta-schema validation (`contract:check` pins the schema bytes).
   keywords would let through.
 - Each adapter keeps only the semantics a JSON Schema cannot express: timestamp validity,
   counter consistency, uniqueness, calendar window and aggregate totals, semantic dimension
-  rules. A plain-object guard on the root rejects inherited keys; inputs come from `JSON.parse`,
-  so nested objects are plain.
+  rules. Ajv runs with `ownProperties: true`, so inherited keys fail `required` and
+  `additionalProperties` at any depth; a plain-object guard on the root also rejects non-plain
+  values. Inputs come from `JSON.parse`, so nested objects are plain.
 
 Chosen option: 1, because it keeps the committed schema as the only source and emits no
 generated JavaScript.
@@ -72,7 +73,7 @@ against new (no behaviour difference on JSON-shaped input).
   process (its `migrated` list grows as each contract's pull request merges).
 - `tests/unit/operations-contract.test.ts`: the committed operations example is accepted, every
   missing key and a set of negative mutations are rejected, boundary values stay accepted,
-  non-plain prototypes are rejected, and fast-check properties show no key outside the contract
+  non-plain prototypes and inherited keys (root and nested) are rejected, and fast-check properties show no key outside the contract
   passes (root and nested).
 - `tests/unit/product-analytics-contract.test.ts` and `tests/unit/product-report-contract.test.ts`:
   the same missing-key, negative-mutation, prototype and privacy-property checks for v1 and v2

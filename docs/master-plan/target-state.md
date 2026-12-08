@@ -133,7 +133,7 @@ Typed, validated once at boot; any missing or malformed variable fails the proce
 | G7 | `contracts/**` types only imported from `adapters/contract` and tests |
 | G8 | No import cycles (Biome `noImportCycles`); no undeclared dependencies |
 | G9 | Every `"use server"` export calls `authorize` (the action pipeline test) |
-| G10 | No colour, spacing or type literals outside tokens: no hex, `rgb()`, `hsl()`, `oklch()` in `src/**` except `design/theme.css`; no Tailwind arbitrary values of colour or length (`bg-[#...]`, `p-[13px]`) outside an allowlist with a reason |
+| G10 | No colour, spacing or type literals outside tokens: no hex, `rgb()`, `hsl()`, `oklch()` in `src/**` except `design/theme.css`; no Tailwind arbitrary values of colour or length (`bg-[#...]`, `p-[13px]`) outside an allowlist with a reason (arbitrary values: `scripts/check-arbitrary-values.ts`, `quality/ratchets/arbitrary-values.json`) |
 
 Existing rules (layer direction, server/client, cycles) keep their tests; the baseline file starts and stays empty. The Biome preset adds `noRestrictedImports`, `noPrivateImports`, `noImportCycles`, `noUndeclaredDependencies`; knip detects dead exports and files.
 
