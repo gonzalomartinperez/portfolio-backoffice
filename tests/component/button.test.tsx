@@ -89,7 +89,7 @@ describe("Button", () => {
     await render(<Button className="extra-class">Merge</Button>);
     const element = page.getByRole("button", { name: "Merge" }).element();
     expect(element.classList.contains("extra-class")).toBe(true);
-    expect(element.classList.length).toBeGreaterThan(2);
+    expect(element.classList.contains("ui-button")).toBe(true);
     expect(element.classList.item(element.classList.length - 1)).toBe("extra-class");
   });
 

@@ -1,7 +1,5 @@
 "use client";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { Button } from "../shared/ui/button";
-import { ButtonLink } from "../shared/ui/button-link";
 import { routeStateCopy } from "../shared/ui/route-states";
 
 const noSubscription = () => () => {};
@@ -26,10 +24,20 @@ export default function RouteError({ retry }: { error: unknown; retry: () => voi
         </h1>
         <p role="alert">{t.errorBody}</p>
         <div className="route-state-actions">
-          <Button variant="default" onClick={() => retry()}>
+          {/* Plain elements wearing the `ui-button` recipe: this boundary ships to every route, so it
+              avoids pulling the Button, ButtonLink and class-joining modules into that shared chunk. */}
+          <button
+            type="button"
+            data-slot="button"
+            data-variant="default"
+            className="ui-button"
+            onClick={() => retry()}
+          >
             {t.retry}
-          </Button>
-          <ButtonLink href={`/?locale=${locale}`}>{t.home}</ButtonLink>
+          </button>
+          <a data-variant="outline" className="ui-button" href={`/?locale=${locale}`}>
+            {t.home}
+          </a>
         </div>
       </section>
     </main>

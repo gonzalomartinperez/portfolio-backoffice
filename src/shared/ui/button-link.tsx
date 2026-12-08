@@ -7,7 +7,5 @@ export function ButtonLink({
   className,
   ...props
 }: ComponentProps<"a"> & { variant?: ButtonVariant }) {
-  return (
-    <a data-variant={variant} className={cn(buttonStyles({ variant }), className)} {...props} />
-  );
+  return <a data-variant={variant} className={cn(buttonStyles(), className)} {...props} />;
 }

@@ -82,7 +82,7 @@ describe("ButtonLink", () => {
     const classes = link.element().classList;
     expect(classes.contains("extra")).toBe(true);
     // The component's own classes survive the merge and come first.
-    expect(classes.length).toBeGreaterThanOrEqual(3);
+    expect(classes.contains("ui-button")).toBe(true);
     expect(classes.item(classes.length - 1)).toBe("extra");
   });
 
