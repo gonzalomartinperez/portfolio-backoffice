@@ -26,7 +26,7 @@ Maps every row of ecosystem section 11.0 to this repository (tool, scope, thresh
 | Correctness | Unit | Vitest 4 (node project) on `domain`, `application`, `adapters` (mappers, validators), `shared/format`, `shared/i18n`, `server/dal` with fakes; branch floor 80, 90 on auth; PR |
 | | Integration with real DBs in containers | Testcontainers `postgres:18.x-trixie@sha256` for admission, invitations, revocation, audit append-only, IAM runtime role, migrations; PR (about 90 s budget). No Neo4j or pgvector here: **not applicable** |
 | | Component (all states) | Vitest 4 Browser Mode with Playwright provider (Chromium and WebKit) for every primitive and composite, all states of `Metric`, `DataTable`, `ChartFrame`; PR on affected paths |
-| | Architecture and boundary tests | `scripts/guards/check-boundaries.ts` rules G1-G10 with negative fixtures; token and kit guards; ci-profile coverage test; PR |
+| | Architecture and boundary tests | `scripts/check-boundaries.ts` rules G1-G10 with negative fixtures; token and kit guards; ci-profile coverage test; PR |
 | Test quality | Mutation | StrykerJS 9 with the Vitest runner on `src/features/auth/{domain,application}`, `src/server/dal`, `src/server/env.ts`, adapters' mappers and validators, `src/shared/format`; incremental on PR (30 min budget), full weekly (90 min budget); Browser Mode excluded by design |
 | | Branch and diff coverage | As section 1; PR |
 | | Flake detection | Playwright `--repeat-each=5` nightly on all projects; `retries: 1` on CI only; a pass on retry is recorded as flaky, `failOnFlakyTests` on `main` and release; quarantine cap min(2%, 5); 0 flaky for required checks: at least 14 observed days at M6, 30 days as the M7 entry gate |

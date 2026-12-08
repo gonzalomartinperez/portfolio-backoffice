@@ -120,7 +120,7 @@ Typed, validated once at boot; any missing or malformed variable fails the proce
 
 `/api/health`: `{status:"ok", version}` no dependencies. `/api/ready`: 200 or 503 with `{status, version, schema_version}`; no secrets, no SQL errors. `version` is the git SHA stamped at build; `schema_version` is the last applied migration id.
 
-## 5. Guard rules (`scripts/guards/check-boundaries.ts`, each with negative fixtures)
+## 5. Guard rules (`scripts/check-boundaries.ts`, each with negative fixtures)
 
 | Rule | Statement |
 |---|---|

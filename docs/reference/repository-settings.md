@@ -2,21 +2,21 @@
 
 Repository settings are owner-only actions (master plan RESUME section 5): agents prepare the
 change and the evidence, and the owner runs the command. This page lists every setting the M1
-foundation needs, its current state (observed 2026-11-14 with `gh api`) and the exact command.
+foundation needs, its current state (observed 2026-12-08 with `gh api`; rows say when they were last observed) and the exact command.
 Run each command from a shell authenticated as `gonzalomartinperez`.
 
 | Setting | State | Owner action |
 | --- | --- | --- |
-| Dependabot security-update PRs (OD-22) | disabled | none |
+| Dependabot security-update PRs (OD-22) | disabled (observed 2026-12-08) | none |
 | Dependabot alerts (OD-22) | enabled (`vulnerability-alerts` returns 204) | none |
-| Private vulnerability reporting (PBO-D16) | disabled | enable (step 1) |
+| Private vulnerability reporting (PBO-D16) | enabled (`private-vulnerability-reporting` returns `enabled: true`, observed 2026-12-08); `SECURITY.md` still needs the shared policy | done (step 1 command); `SECURITY.md` swap pending |
 | Required status check | `ci-gate` through the `standard-develop` and `standard-main` rulesets; no classic protection (observed 2026-12-06 with `gh api`) | done (step 2) |
 | Standard rulesets | `standard-develop`, `standard-main` and `standard-release-tags` active (observed 2026-12-06 with `gh api`) | done (step 2) |
-| CodeQL default setup | not configured | enable (step 3) |
-| Immutable releases | off | enable before the first release (step 4) |
-| `production` environment | does not exist | create with a required reviewer (step 5) |
+| CodeQL default setup | configured (`code-scanning/default-setup` state `configured`, observed 2026-12-08) | done (step 3) |
+| Immutable releases | off (`immutable-releases` returns `enabled: false`, observed 2026-12-08) | enable before the first release (step 4) |
+| `production` environment | does not exist (`environments` is empty, observed 2026-12-08) | create with a required reviewer (step 5) |
 | Release automation | tag workflow from `package.json` and CHANGELOG (OD-78); no App needed | none |
-| Default branch | `main` (scheduled workflows and Dependabot read it) | decide (step 7) |
+| Default branch | `develop` (observed 2026-12-08); scheduled workflows and Dependabot read it | done (step 7) |
 | dependency-review licence allow-list | ecosystem default plus `LGPL-3.0-or-later` (OD-80) | done (step 8) |
 
 ## 1. Private vulnerability reporting (PBO-D16)
@@ -74,8 +74,8 @@ when the release commit reaches `main`; no GitHub App or PAT is needed. Immutabl
 
 Scheduled workflows (`vuln-daily`, `scorecard`, `drift` on Mondays, the `deps-weekly-guard`
 schedule) and the Dependabot configuration run from the default branch. With `main` as default they
-start at M7. Making `develop` the default branch activates them now; it also changes the branch
-GitHub shows and uses for new PRs. Either choice is consistent with OD-10 and OD-11.
+start at M7. `develop` is the default branch (observed 2026-12-08), so they run now; it also sets
+the branch GitHub shows and uses for new PRs. Consistent with OD-10 and OD-11.
 
 ## 8. Licence allow-list for dependency review
 

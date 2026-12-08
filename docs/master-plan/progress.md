@@ -6,12 +6,12 @@ Milestone log for the master refactor of `portfolio-backoffice`. The "In-flight 
 
 | Field | Value |
 |---|---|
-| Milestone | **M3** Phase A polish: PBO-M3-1 to PBO-M3-10 merged on `develop`; PBO-M3-11 (API ticket) and PBO-M3-12 (ratchet rebaseline, PR #172 open) not done |
-| Date | 2026-12-05 |
-| `develop` SHA | `4734ac0` (tip when this reconcile was written; `develop` is the default branch) |
+| Milestone | **M3** Phase A polish: PBO-M3-1 to PBO-M3-10 and PBO-M3-12 merged on `develop`; PBO-M3-11 (API ticket) not done, so `checkpoint/M3` is not tagged. M4 is well advanced on `develop` (rows in the task table below) |
+| Date | 2026-12-08 |
+| `develop` SHA | `2e2972f` (tip when this reconcile was written, merge of #211; `develop` is the default branch) |
 | `main` SHA | `0df93abfdb9e63ebe74322533fd5cd148a41aa2a` (untouched until M7) |
-| Next item | **PBO-M3-12**: land PR #172 (rebaseline stale ratchets, absolute 170 KB gate; open, currently conflicting, rebase on `develop` first), then **PBO-M3-11** (open the API ticket for the historical operations contract, PBO-D17; record the URL here), then re-score and tag `checkpoint/M3`. M4 lanes already open as PRs: PBO-M4-4 Ajv validators (#168) and PBO-M4-8 Node 26 (#167); other open PRs (#170 to #179) sit outside the M3 roadmap rows (#179 is the D7 observability lane; #151 is the weekly Dependabot PR). After M3, the first `todo` row of M4 in [roadmap.md](roadmap.md) |
-| Known issues | Coverage floors (`quality/ratchets/coverage.json`, unit only: lines 45, branches 48) sit far under the 80 % target until the M3/M4 component and integration work. Mutation overall 74.73 % on the runner is under the 75 "low" mark (floor 72). Lighthouse TBT on the runner varies about 2x between runs on unchanged routes, so the gate uses a x1.5 + 50 ms margin. The skip link target `main#main` still has no `tabindex="-1"`. Full visual baselines are labelled pre-redesign and must be re-approved at M5. The full-run mutation, nightly flake detector and scorecard read the default branch, which is now `develop`. The roadmap PBO-M3-4 and PBO-M3-3 closed the CSP nonce and the mutable audit gaps. harden-runner's StepSecurity API occasionally times out (the gate fails closed; re-run failed jobs). `file-index.csv` predates the M1 moves |
+| Next item | **PBO-M3-11** (open the API ticket for the historical operations contract, PBO-D17; record the URL here), then re-score and tag `checkpoint/M3`. M4 remainder in [roadmap.md](roadmap.md): PBO-M4-3 (operations and analytics use cases) and PBO-M4-9 (TSDoc check). The only open PR is #151 (the weekly Dependabot group, merged by the owner only). The 2026-12-07 owner decisions G1-G9 are recorded in [owner-decisions.md](owner-decisions.md) |
+| Known issues | Coverage floors (`quality/ratchets/coverage.json`, unit project over `src/`) are lines 60, branches 57, functions 53, statements 60 (raised in #217), still under the 80 % target; the latest green `develop` CI run measured 67.61 / 64.85 / 60.86 / 68.18 (lines / branches / functions / statements, unit plus integration). Mutation: floors overall 88 and permission 98 (`quality/ratchets/mutation.json`, recorded 88.81 over 1,501 mutants); the latest full run measured 94.33 % over 1,234 mutants (the count fell with the validator and feedback refactors, `stryker.config.json` is unchanged), so the recorded value lags until the next ratchet rebaseline. Lighthouse TBT on the runner varies about 2x between runs on unchanged routes, so the gate uses a x1.5 + 50 ms margin. Full visual baselines are labelled pre-redesign and must be re-approved at M5. The full-run mutation, nightly flake detector and scorecard read the default branch, which is now `develop`; the nightly flake detector has failed on its latest `develop` runs (its "Classify flaky tests" step, not yet triaged here). harden-runner's StepSecurity API occasionally times out (the gate fails closed; re-run failed jobs). `file-index.csv` predates the M1 moves |
 | Owner inputs | 1. PBO-D16: enable GitHub private vulnerability reporting. 2. CodeQL default setup. 3. Immutable releases and a protected `production` environment before the first release. 4. MV: VPS purchase and activation authorization. Resolved since M1: default branch is `develop`; release automation without a GitHub App (OD-78, #133); LGPL for the `@img/sharp-*` binaries (OD-80, #132). Commands: [`docs/reference/repository-settings.md`](../reference/repository-settings.md) |
 
 ## External blockers
@@ -61,8 +61,17 @@ Updated on each task merge (the same PR that sets the roadmap row to `done (PR #
 | PBO-M3-9 | `docs/m3-diataxis`, `docs/m3-readme` | #161, #162 | merged (`56ff5d3`, `4734ac0`) | Diataxis layout, ADRs under `docs/decisions`, archived evidence, README rewrite and its check |
 | PBO-M3-10 | `chore/m3-contracts-snapshot` | #156 | merged (`7194848`) | contracts snapshot under `contracts/assistant-api` with a SHA-256 manifest |
 | PBO-M3-11 | none yet | none | todo | API ticket for the historical operations contract (PBO-D17); not opened |
-| PBO-M3-12 | `chore/pbo-m3-12-ratchets` | #172 | open | ratchet rebaseline and absolute 170 KB gate; conflicting with `develop`, needs a rebase |
-| PBO-M4-8 | `chore/m4-node26` | #167 | open | Node 26 flip: `.nvmrc` 26.13.1, `engines` `>=26 <27`, Dockerfile builder and distroless runtime on Node 26 (digests), `@types/node` 26.6.11, informational `node-next` job removed. Eligibility: the lane was green on all 29 `develop` CI runs from 2026-11-14 to 2026-12-05 (21 days, window was 14) |
+| PBO-M3-12 | `chore/pbo-m3-12-ratchets` | #172 | merged (`356a7d1`, 2026-12-06) | ratchet rebaseline and absolute 170 KB gate; floors raised again by #217 (2026-12-08) |
+| PBO-M4-1 | `refactor/pbo-m4-1-*` | #191, #193 | merged (`f1a5e05` 2026-12-07, `3b1c78f` 2026-12-08) | typed env module (one reader of `process.env` in `src`), composition root, guards G1 and G2 |
+| PBO-M4-2 | `refactor/pbo-m4-2-*` | #206 | merged (2026-12-08) | Data Access Layer, permission lattice and action pipeline |
+| PBO-M4-3 | `refactor/pbo-m4-3-*` | #207 | partly merged (2026-12-08) | `listAccess` use case, feedback feature split and `Metric<T>`; operations and analytics use cases (`getOverview`, `listRuns`, `getRun`, `getUsage`) are not done |
+| PBO-M4-4 | `feat/*-ajv` | #168, #195, #197, #199 | merged (#168 2026-12-05; #197 2026-12-06; #195, #199 2026-12-08) | Ajv validators for the feedback, operations and product analytics v1 and v2 contracts |
+| PBO-M4-5 | `feat/pbo-m4-5-*` | #210, #211 | merged (`67bffb8` 2026-12-07, `2e2972f` 2026-12-08) | versioned forward-only migrations with a ledger; access store split, audit feature, ADR 0014 |
+| PBO-M4-6 | `refactor/pbo-m4-6-*` | #209 | merged (`0ef3d17`, 2026-12-08) | guards G2-G6 and G8-G10, subpath imports |
+| PBO-M4-7 | `feat/pbo-m4-7-*` | #213 | merged (`c4c0d92`, 2026-12-08) | Tailwind 4 design system, DTCG tokens, owned primitives |
+| PBO-M4-8 | `chore/m4-node26` | #167 | merged (`15e72c3`, 2026-12-08) | Node 26 flip: `.nvmrc` 26.13.1, `engines` `>=26 <27`, Dockerfile builder and distroless runtime on Node 26 (digests), `@types/node` 26.6.11, informational `node-next` job removed |
+| PBO-M4-9 | `docs/*` | #200, #212 | partly merged | ADRs 0008 to 0012 and 0014 to 0017 exist under `docs/decisions`; the TSDoc requirement and its lint rule are not verified here |
+| PBO-M3 D7 | `feat/*-observability` | #179, #185 | merged (`c4c0d92`, 2026-12-08) | structured JSON logger with redaction, request id in the proxy, SLO reference |
 
 ## Scorecard snapshot (rubrics v2; P and R from the first independent evaluator run, D still planner estimates until the nightly scorecard covers them)
 
@@ -74,8 +83,10 @@ Updated on each task merge (the same PR that sets the roadmap row to `done (PR #
 | D4 CI/CD | 68 prov. | | P4 Responsive | 72 | | R4 Credibility | 88 |
 | D5 Security | 62 prov. | | P5 Theme parity | 86 | | R5 Calls to action | 50 |
 | D6 Performance | 55 prov. | | P6 Consistency | 62 | | R6 Polish | 82 |
-| D7 Observability | 38 | | | | | R7 Differentiation | 72 |
+| D7 Observability | 38 (2026-11-09 baseline; see note) | | | | | R7 Differentiation | 72 |
 | D8 Docs and DX | 72 prov. | | | | | | |
+
+D7 note: 38 is the 2026-11-09 planner baseline. The logger (#179), request id (#185) and SLO reference have merged since, but no nightly scorecard reading of D7 is recorded here, so the value is not updated.
 
 The evaluator scores are in `quality/ratchets/scorecard.json`, with the method, evidence and named gaps in [evaluator-run-2026-11-14.md](evaluator-run-2026-11-14.md). The nightly `scorecard` job reports them with the automatic readings.
 
@@ -105,7 +116,7 @@ Measured at M2 (2026-11-14):
 |---|---|---|---|---|
 | portfolio | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `0a1ff56` (`origin/develop`) | `docs/master-plan/RESUME.md` |
 | portfolio-assistant-api | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `e749ca7` (`origin/develop`) | `docs/master-plan/RESUME.md` |
-| portfolio-backoffice | M2 reached; M3 in progress (last pushed tag `checkpoint/M1`) | 2026-12-05 | `4734ac0` (`origin/develop`) | `docs/master-plan/RESUME.md` |
+| portfolio-backoffice | M2 reached; M3 nearly done (PBO-M3-11 open), M4 mostly merged (last pushed tag `checkpoint/M1`) | 2026-12-08 | `2e2972f` (`origin/develop`) | `docs/master-plan/RESUME.md` |
 | pequeverso | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `cbf519c` (`origin/develop`) | `docs/master-plan/RESUME.md` |
 | pequeverso-assistant-api | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `6912579` (`origin/develop`) | `docs/master-plan/RESUME.md` |
 | pequeverso-backoffice | planning (not re-verified here; see the ecosystem tracker) | 2026-11-09 | `4d4fb96` (`origin/develop`) | `docs/master-plan/RESUME.md` |

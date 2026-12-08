@@ -15,8 +15,9 @@ is a measured result; until a collector exists these numbers are unavailable, ne
   Emails, tokens, cookies and secrets are redacted by key and by pattern. Today the lines that
   carry a `request_id` are the readiness warnings; other call sites log without one.
 - `x-request-id` on every response served through the proxy. It lets a caller quote the id of a
-  failed `/api/ready` call and find the matching warn line. A client may supply the id (valid
-  shape only), so it is a correlation hint, not evidence. It is **not** joined to the audit trail:
+  failed `/api/ready` call and find the matching warn line. The proxy always generates the id and
+  overwrites any inbound `x-request-id` (`src/proxy.ts`, ADR 0017, threat model T24), so a client
+  cannot choose it; it is still a correlation hint, not evidence. It is **not** joined to the audit trail:
   `backoffice_access_audit.request_id` still holds an id the auth hooks generate themselves, and
   unifying the two is future work (the proxy id format already fits that column's CHECK).
 - The `backoffice_access_audit` table: one row per sign-in, admission, denial, link, sign-out and
