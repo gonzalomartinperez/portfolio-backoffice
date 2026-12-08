@@ -260,3 +260,14 @@ test("a database error emitted on the pool is logged without its message or the 
     assert.equal(line.includes(leaked), false);
   await pool.end();
 });
+
+test("IPv4 and IPv6 addresses are redacted from free text", () => {
+  const out = redactString("denied 203.0.113.5 and 2001:db8::1 for u");
+  assert.equal(out, "denied [redacted] and [redacted] for u");
+  for (const ip of ["::1", "fe80::1ff:fe23:4567:890a", "2001:0db8:85a3:0000:0000:8a2e:0370:7334"])
+    assert.equal(redactString(`peer ${ip} left`), "peer [redacted] left", ip);
+  assert.equal(redactString("from 10.0.0.1:8080"), "from [redacted]:8080");
+  // Plain text, ratios and clock values are untouched.
+  for (const keep of ["took 12:30:45 today", "ratio 3:1 ok", "version 1.2 and v1.2.3"])
+    assert.equal(redactString(keep), keep, keep);
+});

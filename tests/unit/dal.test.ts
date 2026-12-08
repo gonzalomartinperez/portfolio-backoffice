@@ -87,6 +87,20 @@ test("loadOperationsFor refuses an access without the permission", async () => {
   const viewer = { user: { id: "u", name: "n", email: "e@example.test" }, role: "viewer" } as const;
   assert.equal((await loadOperationsFor(viewer)).kind, "available");
   assert.equal((await loadOperationsFor({ ...viewer, role: "owner" })).kind, "available");
+  // The lattice has no role without `operations:read`, so deny through a test lattice and check
+  // that the recheck throws Forbidden before anything is loaded.
+  vi.resetModules();
+  vi.doMock("../../src/features/auth/domain/permissions.ts", () => ({ allows: () => false }));
+  const fetchSpy = vi.fn(async () => Response.json(operationalPayload));
+  vi.stubGlobal("fetch", fetchSpy);
+  try {
+    const denied = await import("../../src/server/dal/overview.ts");
+    assert.throws(() => denied.loadOperationsFor(viewer), /Forbidden/);
+    assert.equal(fetchSpy.mock.calls.length, 0);
+  } finally {
+    vi.doUnmock("../../src/features/auth/domain/permissions.ts");
+    vi.resetModules();
+  }
 });
 
 test("authorize checks the permission, not just the session", async () => {
