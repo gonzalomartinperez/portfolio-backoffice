@@ -82,6 +82,18 @@ test("rejects non-object input and non-plain prototypes", () => {
   for (const value of [null, undefined, 1, "x", [], [productReportPayload()]])
     assert.throws(() => parse(value));
   assert.throws(() => parse(Object.create(productReportPayload())));
+  const payload = productReportPayload();
+  let nestedChecked = 0;
+  for (const [key, inner] of Object.entries(payload))
+    if (typeof inner === "object" && inner !== null && !Array.isArray(inner)) {
+      nestedChecked += 1;
+      assert.throws(
+        () => parse({ ...payload, [key]: Object.create(inner) }),
+        Error,
+        `nested inherited ${key}`,
+      );
+    }
+  assert.ok(nestedChecked > 0);
 });
 
 test("accepts the supported selections and the expected-selection check still bites", () => {

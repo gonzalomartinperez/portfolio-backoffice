@@ -3,8 +3,8 @@ import { dateTimeFormat, displayNames, numberFormat } from "../../../shared/ui/i
 import type { ProductTarget } from "../domain/models";
 import type { ProductReport } from "../domain/report";
 import { productCopy } from "./copy";
+import { LazyDailyViewsChart } from "./lazy-report-chart";
 import styles from "./report.module.css";
-import { DailyViewsChart } from "./report-chart";
 import { regionCopy, reportCopy } from "./report-copy";
 
 export function CalendarReport({ report, locale }: { report: ProductReport; locale: "en" | "es" }) {
@@ -73,7 +73,7 @@ export function CalendarReport({ report, locale }: { report: ProductReport; loca
         <section className="operation-card" aria-labelledby="report-daily">
           <h2 id="report-daily">{t.daily}</h2>
           <p>{t.dailyHelp}</p>
-          {report.days.length > 0 && <DailyViewsChart days={report.days} locale={locale} />}
+          {report.days.length > 0 && <LazyDailyViewsChart days={report.days} locale={locale} />}
           <ReportTable label={t.dailyTable}>
             <caption>{t.dailyTable}</caption>
             <thead>

@@ -43,6 +43,14 @@ async function capture(page: Page, { name, path }: Case, locale: "en" | "es") {
           document.documentElement.dataset.theme = value;
         }, theme);
         await page.evaluate(() => document.fonts.ready);
+        // The daily chart loads its library when its box nears the viewport (PBO-M6A-1): bring it
+        // in, wait for the drawn chart, then return to the top so the capture matches the baseline.
+        const daily = page.locator("#report-daily");
+        if (await daily.count()) {
+          await daily.scrollIntoViewIfNeeded();
+          await expect(page.locator(".recharts-surface")).toBeVisible();
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
         await expect.soft(page).toHaveScreenshot(`${name}-${locale}-${theme}-${viewport}.png`, {
           fullPage: true,
           timeout: 20_000,

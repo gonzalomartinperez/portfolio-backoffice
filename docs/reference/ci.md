@@ -13,14 +13,19 @@ release tag in a comment.
 | docs | shared `docs.yml` | every run (`base`) | markdownlint (`.markdownlint-cli2.jsonc`) and lychee offline link and fragment check |
 | security | shared `security.yml` | every run (`base`) | zizmor, actionlint, gitleaks and dependency review with the licence allow-list |
 | static | this repository | docs, harness, code, contract, workflow | Frozen installs, both `npm audit` runs, `npm run check` (format, lint, types, Vitest unit/contract/architecture tests with the coverage floors of `quality/ratchets/coverage.json`, docs, licences, skills, public-file and history secret scan) and generated-contract drift |
-| database | this repository | code, contract, workflow | Unit and `integration` Vitest projects with coverage (`npm run test:coverage`, Testcontainers PostgreSQL 18, digest pinned); on pull requests the diff coverage gate (`scripts/diff-coverage.ts`): changed executable lines of TypeScript modules under `src/` outside `src/app/` need 90 % on auth and DAL code and 80 % elsewhere (`.tsx` joins with the component project; until then changed `.tsx` and `src/app/` lines that unit and integration tests never run are listed as a non-failing notice) |
-| component | this repository | code, contract, workflow | The `component` Vitest project (Browser Mode, Playwright provider, headless Chromium and WebKit) against `tests/component/**/*.test.tsx`; browsers installed with `playwright install --with-deps --only-shell chromium webkit`; no PostgreSQL. A second step, `npm run test:component:coverage`, reruns the project in Chromium only with V8 coverage (the V8 provider needs the Chrome DevTools Protocol, which WebKit lacks) and uploads `component-coverage` (lcov and summary, seven days). Measure only: no gate consumes it yet |
+| database | this repository | code, contract, workflow | Unit and `integration` Vitest projects with coverage (`npm run test:coverage`, Testcontainers PostgreSQL 18, digest pinned); on pull requests the diff coverage gate (`scripts/diff-coverage.ts`) requires 90 % on auth and DAL code and 80 % elsewhere for changed executable `.ts` lines under `src/` outside `src/app/`. The gate also lists changed `.tsx` and `src/app/` lines that unit and integration tests never run in a non-failing notice |
+| component | this repository | code, contract, workflow | The `component` Vitest project (Browser Mode, Playwright provider, headless Chromium and WebKit) against `tests/component/**/*.test.tsx`; browsers installed with `playwright install --with-deps --only-shell chromium webkit`; no PostgreSQL. A second step, `npm run test:component:coverage`, reruns the project in Chromium only with V8 coverage (the V8 provider needs the Chrome DevTools Protocol, which WebKit lacks) and uploads `component-coverage` (lcov and summary, seven days) |
 | build | this repository | code, contract, workflow | Build the image once as a tarball artifact with its SHA-256; file-listing and secret checks before upload |
 | scan | this repository | code, contract, workflow | Load that tarball; container-structure-test, dockle, Grype (fixable HIGH/CRITICAL fail) and a Syft CycloneDX SBOM artifact |
 | container | this repository | code, contract, workflow | Load that tarball; migrated readiness, bounded runtime, anonymous workload and SIGTERM |
 | browser | this repository | code, contract, workflow | Matrix of five jobs: shards 1-4 each load the tarball and run a quarter of the Playwright suite (`--shard=N/4`) against their own PostgreSQL service; shard 0 runs only the visual baseline |
 | mutation | this repository | code, contract, workflow | StrykerJS on changed scoped files in pull requests; explicit no-op on other events |
 | ci-gate | shared `ci-gate` action | always | Fails unless every selected job succeeded; a skipped job passes only when classify did not select it |
+
+On pull requests, the component job measures changed executable `.tsx` lines under
+`src/features/**/presentation/` and `src/shared/ui/` using `coverage/component/lcov.info`.
+Phase 1 logs the `presentation` coverage percentage and uncovered lines in a report-only step.
+Phase 2 will set the presentation threshold using the CI measurements.
 
 Pushes to `develop` and `main`, merge groups, manual dispatch and calls from `release.yml`
 always run everything. `deps-weekly` (Dependabot branches or the `deps-weekly` label),
@@ -222,7 +227,7 @@ and on pull requests that change the detector itself.
 
 ## Static quality ratchets
 
-`npm run quality:static` runs after `npm run check` in the `static` job and measures three things
+`npm run quality:static` runs after `npm run check` in the `static` job and measures these things
 that may only improve. Baselines are committed; a count that rises, or a new location, fails.
 
 - **knip** (`knip.json`, `npm run knip`): unused files, exports, types and dependencies. The
@@ -236,6 +241,19 @@ that may only improve. Baselines are committed; a count that rises, or a new loc
   pairs in `src/app/style.css` for both themes. Baseline ratios are in
   `quality/ratchets/tokens.json`; a pair already below the WCAG minimum is recorded with
   `"belowWcag": true` until the M5 redesign.
+- **Design kit** (`scripts/check-kit.ts`, `npm run kit:check` inside `npm run check`, ADR 0012):
+  verifies `kit.lock.json`, the upstream commit and SHA-256 of each file copied from
+  `engineering-standards/design-kit` into `tokens/` and `src/design/` (never the generated
+  `theme.css`). `quality/ratchets/kit.json` holds `adopted`: `false` until that kit exists (no lock
+  may exist, the check reports "not adopted"); once `true`, a missing lock fails. `--source <dir>`
+  compares the lock with a kit checkout.
+- **Arbitrary values** (guard G10, `scripts/check-arbitrary-values.ts`, ADR 0011): reads every
+  `ts`, `tsx`, `js` and `css` file under `src/` the way Tailwind scans it. A colour in a bracket
+  value (hex, colour function or CSS colour name) and an arbitrary property (`[mask-type:alpha]`)
+  always fail. Any other number-bearing arbitrary value (`py-[0.85rem]`, `z-[9999]`) passes only if
+  `quality/ratchets/arbitrary-values.json` lists its file, exact value, occurrence count and
+  reason; more occurrences, fewer occurrences and an entry that matches nothing all fail, so the
+  allowlist only shrinks.
 
 Ratchets only tighten: when a check prints a hint that a number fell, lower it in the JSON file
 in the same PR (`node scripts/check-static-ratchets.ts --write` rewrites `static.json` and
@@ -374,8 +392,28 @@ all history) and the presence of the threat model and control map, D7 the presen
 (absent files are named gaps), D8 the docs and skills checks and the README length (80 to 180
 lines). A probe is a reading with threshold 0 (lower is better), or a named gap when it cannot be
 measured; a timeout or signal is a gap and a spawn failure follows the same `EPERM`/`ENOENT` rule as the
-static tools. Without any probe result (fallback) D5, D7 and D8 each carry a `probes` gap. The
-D1 guard stays a roadmap gap until the guards expose a CLI.
+static tools. Without any probe result (fallback) D1, D5, D7 and D8 each carry a `probes` gap.
+D1 runs `scripts/check-boundaries.ts` (every violation of the tree, exit 1) and D5 also runs
+`scripts/container-policy.ts`, which checks each detached `docker run` (`-d`, `-itd`, `--detach`) of
+every workflow against the tested hardening and resource profile (read-only, 512 MiB, 0.75 CPU,
+128 PIDs, no capabilities, only `no-new-privileges`, local log driver with limits, 20 s stop
+timeout, swap equal to memory), rejects repeated scalar flags, `--privileged`, `--cap-add`, a root
+user, the host network and a Docker socket mount, and fails when it finds no detached container at all.
+
+D4 reads `--ci-duration <file>`, the output of `node scripts/ci-duration.ts --out <file>`: p50 and
+p95 per run class against the baseline of `quality/ratchets/ci-duration.json` plus its slack. While
+that file is in `report` mode a rise is a named gap, in `enforce` mode a regression; being over the
+profile budget is always a gap. Without the file D4 carries a `ci-duration` gap.
+
+The nightly `scorecard` job produces the provenance file with `scripts/scorecard/provenance.ts`:
+for the mutation report (`mutation.yml`) and the budget summary (`ci.yml`) it asks the REST API for
+the latest successful run on the evaluated commit (push, schedule, manual or merge-queue event;
+a pull-request run never counts), downloads that run's artifact, splits the budget
+summary into the bundle and Lighthouse artifacts and records the `head_sha` the API reports for the
+run. A commit without such a run, or with an expired or malformed artifact, leaves no file and no
+entry (a named gap, the job continues); the axe results have no
+producer artifact yet and stay a gap. The job also runs `ci-duration.ts --out` and passes the
+result as `--ci-duration`. It needs `actions: read`.
 
 Same-commit evidence: `--provenance <file>` takes `{ "mutation": "<sha>", "bundle": "<sha>" }`
 and the run compares each entry with `--commit`. A `mutation`, `bundle`, `lighthouse` or `a11y`
@@ -427,9 +465,9 @@ manual dispatch and on pull requests that change the workflow. It mutates the wh
 concurrency 4 (budget 90 minutes) and runs
 `npm run mutation:gate -- --full --ratchet quality/ratchets/mutation.json`, which adds the
 committed floors to the fixed thresholds. The baseline, measured on the runner on 2026-11-14
-over 1,591 mutants in about 3 minutes (CI run 43646475028): overall 74.73 % (floor 74 since 2026-12-05, PBO-M3-12, after two
+over 1,591 mutants in about 3 minutes (CI run 43646475028): overall 74.73 % (floor 74 from 2026-12-05, PBO-M3-12, after two
 green develop full runs measured 74.73 again; it was 72. It stays below the 75 "low" mark, so
-reaching that is M3+ test work) and permission module 98.94 % (floor 85). No-coverage
+reaching that is M3+ test work) and permission module 98.94 % (floor 85). On 2026-12-07 (PBO-M6B) three green develop full runs measured 88.81 % overall and 100 % permission over 1,501 mutants, and the floors rose to 88 and 98. No-coverage
 mutants count against the score; compile errors, runtime errors, ignored and pending mutants do
 not. JSON and HTML reports stay under ignored `reports/mutation/`; the workflow keeps the JSON
 report for 14 days.

@@ -43,6 +43,37 @@ test("requireAll makes every property of closed objects required, at any depth",
   assert.equal(loose({ list: [{ a: 1, z: 1 }] }), false);
 });
 
+test("inherited keys never satisfy required, properties or additionalProperties", () => {
+  const schema = {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      a: { type: "number" },
+      inner: {
+        type: "object",
+        additionalProperties: false,
+        properties: { b: { type: "number" } },
+      },
+    },
+  };
+  const own = { a: 1, inner: { b: 2 } };
+  for (const requireAll of [true, false]) {
+    const validate = compileContract(schema, { requireAll });
+    assert.equal(validate(own), true);
+    // Without `required` an object with no own keys is valid; with it, inherited keys do not count.
+    assert.equal(validate(Object.create(own)), !requireAll, "top-level inherited keys");
+    assert.equal(
+      validate({ a: 1, inner: Object.create(own.inner) }),
+      !requireAll,
+      "nested inherited",
+    );
+  }
+  // An inherited extra key is not an own property, so closed objects do not see it either way.
+  const extra = Object.create({ z: 1 });
+  Object.assign(extra, own);
+  assert.equal(compileContract(schema, { requireAll: true })(extra), true);
+});
+
 test("closed objects without properties and primitive schema values survive the rewrite", () => {
   const validate = compileContract(
     { type: "object", additionalProperties: false },
