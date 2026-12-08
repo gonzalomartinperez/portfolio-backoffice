@@ -1,5 +1,5 @@
 {
-  "$comment": "Script transfer bytes per route from Lighthouse's network records (Next 16 has no First Load JS), same run as lighthouse.json. Rebaselined 2026-12-05 (PBO-M3-12) from the budget-summary artifact of green develop CI run 47487617892 (sha 7194848, after #154 server-rendered the overview chart: / fell from 266,569 to 155,131 B); a route is lowered only when better, so /access and the others keep the 2026-11-14 values (run 43642010798) where the new median was not lower. Values only fall. Independent of this relative ratchet, scripts/lighthouse-gate.ts fails any / above the absolute 170,000 B budget (ABSOLUTE_SCRIPT_BYTES).",
+  "$comment": "Script transfer bytes per route from Lighthouse's network records (Next 16 has no First Load JS), same run as lighthouse.json. Rebaselined 2026-12-05 (PBO-M3-12) from the budget-summary artifact of green develop CI run 47487617892 (sha 7194848, after #154 server-rendered the overview chart: / fell from 266,569 to 155,131 B); a route is lowered only when better, so /access and the others keep the 2026-11-14 values (run 43642010798) where the new median was not lower. Values only fall. Independent of this relative ratchet, scripts/lighthouse-gate.ts fails any / above the absolute 170,000 B budget (ABSOLUTE_SCRIPT_BYTES). Tightened 2026-12-08: /analytics 257,437 to 150,052 B after the Recharts chart loads on demand (#223); 150,052 is the highest of five green develop CI runs (47999053109, 48001561912, 48003606630, 48007246455, 48008698038, measured 150,010 to 150,052). The other routes sit up to 1.4 KB above their recorded values and stay inside the gate's margin; they are not raised.",
   "mode": "enforce",
   "baseline": {
     "routes": {
@@ -7,7 +7,7 @@
         "scriptBytes": 155131
       },
       "/analytics": {
-        "scriptBytes": 257437
+        "scriptBytes": 150052
       },
       "/access": {
         "scriptBytes": 152004
