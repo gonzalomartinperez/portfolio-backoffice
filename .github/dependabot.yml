@@ -26,6 +26,10 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # 2026-12-08: held at 1.64.x until PLAYWRIGHT_IMAGE in ci.yml can follow (the 1.65 image
+      # and visual baselines are not ready); remove this entry when the image pin moves.
+      - dependency-name: "@playwright/test"
+        versions: ["1.65.x"]
     cooldown:
       default-days: 7
       semver-major-days: 14

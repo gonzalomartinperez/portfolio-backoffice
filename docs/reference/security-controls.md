@@ -1,6 +1,6 @@
 # Security controls map (OWASP ASVS 5.0.0, level 2)
 
-This maps the backoffice on `develop` (2026-12-05) to the chapters of the OWASP Application
+This maps the backoffice on `develop` (mapped 2026-12-05; the file and test references are re-checked by `npm run docs:check`, the claims are not re-audited since) to the chapters of the OWASP Application
 Security Verification Standard that apply to it. The standard version is **5.0.0** (tag
 `v5.0.0_release`, the current stable release; the 4.0.3 numbering differs and is not used).
 The target is level 2, as named in the master plan. Requirement texts are paraphrased from

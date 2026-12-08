@@ -89,14 +89,23 @@ preview serves synthetic data with signed fixture sessions.
 | Performance | Lighthouse (median of 5) and script bytes | budgets in `quality/ratchets/` |
 | Image | structure test, dockle, Grype, SBOM | no fixable High or Critical findings |
 
-Measured on the green `develop` CI run [47487617892](https://github.com/gonzalomartinperez/portfolio-backoffice/actions/runs/47487617892) at `7194848`, except mutation, which is the recorded baseline:
+Measured on the green `develop` CI run [48008698038](https://github.com/gonzalomartinperez/portfolio-backoffice/actions/runs/48008698038) at `2e2972f` (2026-12-08), except mutation, which comes from the `mutation` workflow run [48008697098](https://github.com/gonzalomartinperez/portfolio-backoffice/actions/runs/48008697098) at the same commit. The ratchet values are checked against `quality/ratchets` by `npm run docs:check`.
+
+<!-- quality-block:start -->
 
 | Measure | Value | Source |
 |---|---|---|
-| Unit tests | 257 passing in 47 files, plus 26 component tests | run 47487617892, jobs "Static checks" and "Component tests" |
-| Mutation score | 74.73 % overall over 1,591 mutants; permission module 98.94 % | [`mutation.json`](quality/ratchets/mutation.json) |
-| Lighthouse, `/` on mobile | performance 97, accessibility 100, best practices 100, TBT 71 ms, 155,131 B of script | `budget-summary` artifact of run 47487617892 |
-| axe WCAG 2.2 AA | 0 violations on every route, state, theme and locale | `tests/browser/accessibility.spec.ts`, available-mode browser run of 47487617892 (128 tests) |
+| Unit tests | 547 passing in 86 files | run 48008698038, job "Static checks" |
+| Unit plus integration tests | 557 passing in 87 files | run 48008698038, job "Database tests and diff coverage" |
+| Component tests | 346 passing in 42 files (Chromium and WebKit, 173 each) | run 48008698038, job "Component tests" |
+| Coverage, unit plus integration over `src/` | lines 67.61 %, statements 68.18 %, branches 64.85 %, functions 60.86 % | `coverage-summary` artifact of run 48008698038 |
+| Coverage floors | lines 60, statements 60, branches 57, functions 53 | [`coverage.json`](quality/ratchets/coverage.json) |
+| Mutation score, latest full run | 94.33 % over 1,234 mutants (1,162 killed, 2 timeouts, 62 survived, 8 without coverage); permission module 100 % over 127 mutants | `mutation-report` artifact of run 48008697098 |
+| Mutation ratchet | floors overall 88, permission 98; recorded 88.81 % over 1,501 mutants | [`mutation.json`](quality/ratchets/mutation.json) |
+| Lighthouse, `/` on mobile (median of 5) | performance 95, accessibility 100, best practices 100, TBT 104 ms, 156,887 B of script | `budget-summary` artifact of run 48008698038 |
+| axe WCAG 2.2 AA | 0 violations on every route, state, theme and locale | `tests/browser/accessibility.spec.ts`, browser shards of run 48008698038 (all passing) |
+
+<!-- quality-block:end -->
 
 Scores: [scorecard](docs/master-plan/scorecard.md); other runs:
 [CI workflow](https://github.com/gonzalomartinperez/portfolio-backoffice/actions/workflows/ci.yml).
@@ -127,7 +136,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [SUPPORT.md]
 ## Scope and limits
 
 - No public chat, no visitor tracking beyond bounded aggregates, and no prompts, answers or provider keys.
-- Mutation score is under its 75 % target and unit coverage floors are low; both ratchets only rise ([progress](docs/master-plan/progress.md)).
+- Mutation is above its 85 % high mark on the latest full run (94.33 %), but the recorded ratchet (88.81 %, floor 88) lags it. Coverage floors (60 / 57 / 53 / 60) are still under the 80 % branch target. Both ratchets only rise ([progress](docs/master-plan/progress.md)).
 - Usage figures are estimates from configured prices, not a provider invoice.
 - CI evidence uses synthetic data and an isolated database; it does not prove live OAuth, TLS or production capacity.
 - Nothing is deployed or published without the owner's explicit authorization.

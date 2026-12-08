@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { qualityBlockDrift } from "./docs-quality-block.ts";
 import { missingTestReferences, securityControlsDocument } from "./docs-test-references.ts";
 
 const files = [
@@ -39,5 +40,21 @@ if (existsSync(securityControlsDocument))
     console.error(`Missing test referenced by ${securityControlsDocument}: ${file}`);
     missing++;
   }
+const ratchetInputs = [
+  "README.md",
+  "quality/ratchets/coverage.json",
+  "quality/ratchets/mutation.json",
+];
+if (ratchetInputs.every((file) => existsSync(file))) {
+  const [readme, coverage, mutation] = ratchetInputs.map((file) => readFileSync(file, "utf8"));
+  for (const problem of qualityBlockDrift(
+    readme ?? "",
+    JSON.parse(coverage ?? "{}"),
+    JSON.parse(mutation ?? "{}"),
+  )) {
+    console.error(problem);
+    missing++;
+  }
+}
 console.log(`Documentation: ${count} local links checked, ${missing} missing.`);
 if (missing) process.exitCode = 1;
