@@ -1,7 +1,7 @@
 // Server-rendered snapshot breakdown (PBO-M3-2). The table carries the data; each row draws a
 // decorative CSS bar, so `/` ships no chart library. M5 replaces this with the server SVG forms.
 
-import { numberFormat } from "../../../shared/ui/intl.ts";
+import { numberFormat } from "#shared/ui/intl.ts";
 import type { OperationalSnapshot } from "../domain/models";
 import { type OperationsLocale, operationsCopy } from "./copy";
 import styles from "./workbench.module.css";

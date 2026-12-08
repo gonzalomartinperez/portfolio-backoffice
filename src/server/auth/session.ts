@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
-import { authLocale } from "../../features/auth/domain/locale.ts";
-import { documentTheme, themeCookie, themePreference } from "../../shared/ui/theme.ts";
+import { authLocale } from "#features/auth/domain/locale.ts";
+import { documentTheme, themeCookie, themePreference } from "#shared/ui/theme.ts";
 import { authConfiguration } from "../env.ts";
 import { createAuthRuntime } from "./runtime.ts";
 

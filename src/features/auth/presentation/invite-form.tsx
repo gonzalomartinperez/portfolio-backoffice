@@ -1,9 +1,9 @@
 "use client";
 import { useActionState, useState } from "react";
-import { inviteUser } from "../../../server/auth/actions.ts";
-import { Button } from "../../../shared/ui/button.tsx";
-import { Field } from "../../../shared/ui/field.tsx";
-import { errorText, notice, stack } from "../../../shared/ui/layout.ts";
+import { inviteUser } from "#server/auth/actions.ts";
+import { Button } from "#shared/ui/button.tsx";
+import { Field } from "#shared/ui/field.tsx";
+import { errorText, notice, stack } from "#shared/ui/layout.ts";
 import { type AuthLocale, authCopy } from "./copy.ts";
 export function InviteForm({ locale = "en" }: { locale?: AuthLocale }) {
   const copy = authCopy[locale];

@@ -1,4 +1,4 @@
-import { ratio } from "../../../shared/metric/metric.ts";
+import { ratio } from "#shared/metric/metric.ts";
 import type { ExecutionTrace, OperationalSnapshot, RunOutcome } from "./models.ts";
 
 export function summarizeOperations(snapshot: OperationalSnapshot) {

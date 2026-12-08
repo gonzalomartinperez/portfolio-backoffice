@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Button } from "../../../shared/ui/button";
+import { Button } from "#shared/ui/button.tsx";
 import { sections } from "../domain/models";
 import {
   eventLocales,

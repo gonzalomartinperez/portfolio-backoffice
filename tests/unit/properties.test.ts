@@ -3,6 +3,7 @@ import fc from "fast-check";
 import { test } from "vitest";
 import { parseProductSnapshot } from "../../src/features/analytics/adapters/validate.ts";
 import { parseProductReport } from "../../src/features/analytics/adapters/validate-report.ts";
+import { reportSelection } from "../../src/features/analytics/application/selection.ts";
 import { sections } from "../../src/features/analytics/domain/models.ts";
 import {
   defaultReportSelection,
@@ -12,7 +13,6 @@ import {
   reportPeriods,
   reportViewports,
 } from "../../src/features/analytics/domain/report.ts";
-import { reportSelection } from "../../src/features/analytics/presentation/selection.ts";
 import {
   type AccessManagementPort,
   inviteViewer,

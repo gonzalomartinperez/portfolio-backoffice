@@ -1,6 +1,6 @@
-import { readiness } from "../../../server/auth/session";
-import { buildInfo, SCHEMA_VERSION } from "../../../server/build-info";
-import { requestLogger } from "../../../server/request-id";
+import { readiness } from "#server/auth/session.ts";
+import { buildInfo, SCHEMA_VERSION } from "#server/build-info.ts";
+import { requestLogger } from "#server/request-id.ts";
 
 export async function GET() {
   const ready = await readiness();

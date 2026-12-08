@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { log } from "../../../server/log.ts";
+import { log } from "#server/log.ts";
 
 type AuditAction =
   | "invite"

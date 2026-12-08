@@ -1,8 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { inviteViewer, revokeViewerAccess } from "../../features/auth/application/manage-access.ts";
-import { authLocale } from "../../features/auth/domain/locale.ts";
+import { inviteViewer, revokeViewerAccess } from "#features/auth/application/manage-access.ts";
+import { authLocale } from "#features/auth/domain/locale.ts";
 import { authorize } from "../dal/authorize.ts";
 import { getAuthRuntime } from "./session.ts";
 export interface InviteResult {

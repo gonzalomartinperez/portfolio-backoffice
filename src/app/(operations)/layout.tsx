@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { requireSession } from "../../server/dal/session";
+import { requireSession } from "#server/dal/session.ts";
 
 // The access check runs here, outside the loading.tsx boundary below, so an anonymous request is
 // redirected with a real HTTP redirect before any streamed shell is sent (PBO-M3-5). Pages keep

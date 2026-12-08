@@ -1,5 +1,5 @@
 import "server-only";
-import { callbackResponse } from "../../features/auth/adapters/callback-response.ts";
+import { callbackResponse } from "#features/auth/adapters/callback-response.ts";
 import { getAuthRuntime } from "./session.ts";
 
 // Serves /api/auth/*: the app route stays free of adapter imports (guard G2).

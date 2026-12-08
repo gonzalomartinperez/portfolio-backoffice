@@ -1,8 +1,8 @@
+import { compileContract } from "#shared/http/contract-validator.ts";
 import schema from "../../../../contracts/assistant-api/product-analytics.schema.json" with {
   type: "json",
 };
 import type { components } from "../../../../contracts/assistant-api/product-analytics.types";
-import { compileContract } from "../../../shared/http/contract-validator.ts";
 import { type ProductSnapshot, validSemanticDimensions } from "../domain/models.ts";
 
 type Wire = components["schemas"]["ProductSnapshot"];

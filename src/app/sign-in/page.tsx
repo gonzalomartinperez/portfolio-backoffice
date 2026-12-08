@@ -1,8 +1,8 @@
-import { SignIn } from "../../features/auth/entry.tsx";
-import { authCopy, authLocale } from "../../features/auth/presentation/copy.ts";
-import { getAuthLocale, readiness } from "../../server/auth/session.ts";
-import { languageTag } from "../../shared/ui/intl.ts";
-import { errorText, notice, page } from "../../shared/ui/layout.ts";
+import { SignIn } from "#features/auth/entry.tsx";
+import { authCopy, authLocale } from "#features/auth/presentation/copy.ts";
+import { getAuthLocale, readiness } from "#server/auth/session.ts";
+import { languageTag } from "#shared/ui/intl.ts";
+import { errorText, notice, page } from "#shared/ui/layout.ts";
 export const metadata = {
   title: "Sign in — Portfolio backoffice",
   robots: { index: false, follow: false },

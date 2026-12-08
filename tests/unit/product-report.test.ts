@@ -3,8 +3,8 @@ import { test } from "vitest";
 import { calendarWindow } from "../../src/features/analytics/adapters/calendar.ts";
 import { createProductReportHttp } from "../../src/features/analytics/adapters/report-http.ts";
 import { parseProductReport } from "../../src/features/analytics/adapters/validate-report.ts";
+import { reportSelection } from "../../src/features/analytics/application/selection.ts";
 import { defaultReportSelection } from "../../src/features/analytics/domain/report.ts";
-import { reportSelection } from "../../src/features/analytics/presentation/selection.ts";
 import { productReportPayload } from "../fixtures/product-report.ts";
 
 test("calendar windows follow UTC, ISO Monday weeks and leap-year month boundaries", () => {

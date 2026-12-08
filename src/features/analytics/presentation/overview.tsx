@@ -1,5 +1,5 @@
-import { ButtonLink } from "../../../shared/ui/button-link";
-import { numberFormat } from "../../../shared/ui/intl.ts";
+import { ButtonLink } from "#shared/ui/button-link.tsx";
+import { numberFormat } from "#shared/ui/intl.ts";
 import type { ProductRead } from "../domain/models";
 import { productCopy } from "./copy";
 import styles from "./metrics.module.css";

@@ -1,12 +1,12 @@
-import { LinkAccount } from "../../features/auth/entry.tsx";
-import { type AuthLocale, authCopy, authLocale } from "../../features/auth/presentation/copy.ts";
-import { InviteForm } from "../../features/auth/presentation/invite-form.tsx";
-import { RevokeControl } from "../../features/auth/presentation/revoke-control.tsx";
-import { getAuthLocale } from "../../server/auth/session.ts";
-import { type AccessListing, listAccess } from "../../server/dal/access.ts";
-import { authorize } from "../../server/dal/authorize.ts";
-import { languageTag } from "../../shared/ui/intl.ts";
-import { link, list, page, row, stack } from "../../shared/ui/layout.ts";
+import { LinkAccount } from "#features/auth/entry.tsx";
+import { type AuthLocale, authCopy, authLocale } from "#features/auth/presentation/copy.ts";
+import { InviteForm } from "#features/auth/presentation/invite-form.tsx";
+import { RevokeControl } from "#features/auth/presentation/revoke-control.tsx";
+import { getAuthLocale } from "#server/auth/session.ts";
+import { type AccessListing, listAccess } from "#server/dal/access.ts";
+import { authorize } from "#server/dal/authorize.ts";
+import { languageTag } from "#shared/ui/intl.ts";
+import { link, list, page, row, stack } from "#shared/ui/layout.ts";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Access — Assistant backoffice",

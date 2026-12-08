@@ -1,4 +1,4 @@
-import { buildInfo } from "../../../server/build-info";
+import { buildInfo } from "#server/build-info.ts";
 
 export function GET() {
   return Response.json(

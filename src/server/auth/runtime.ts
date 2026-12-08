@@ -1,8 +1,8 @@
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { Pool } from "pg";
-import { createAuditTrail } from "../../features/auth/adapters/audit.ts";
-import { createAccessStore } from "../../features/auth/adapters/store.ts";
+import { createAuditTrail } from "#features/auth/adapters/audit.ts";
+import { createAccessStore } from "#features/auth/adapters/store.ts";
 import { log } from "../log.ts";
 import { type AuthConfiguration, invitationToken } from "./config.ts";
 

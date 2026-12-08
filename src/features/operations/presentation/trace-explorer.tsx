@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { numberFormat } from "../../../shared/ui/intl.ts";
+import { numberFormat } from "#shared/ui/intl.ts";
 import { selectTraces } from "../domain/insights";
 import type { ExecutionTrace, RunOutcome } from "../domain/models";
 import { type OperationsLocale, operationsCopy } from "./copy";

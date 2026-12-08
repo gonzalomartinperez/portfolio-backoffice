@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import type { Access } from "../../features/auth/domain/access.ts";
+import type { Access } from "#features/auth/domain/access.ts";
 import { getAuthRuntime } from "../auth/session.ts";
 
 /**
