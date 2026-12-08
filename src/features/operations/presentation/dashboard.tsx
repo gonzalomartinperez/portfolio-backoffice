@@ -51,12 +51,7 @@ export function Dashboard({
     }),
   };
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className={`operations-shell ${styles.shell}`}
-      lang={languageTag(locale)}
-    >
+    <div className={`operations-shell ${styles.shell}`} lang={languageTag(locale)}>
       <DashboardHeader t={t} locale={locale} role={role} theme={theme} />
       <DashboardToolbar t={t} locale={locale} checkedAt={result.checkedAt} />
       {fixture && <p className={`operational-notice ${styles.fixtureNotice}`}>{t.fixture}</p>}
@@ -85,6 +80,6 @@ export function Dashboard({
         <BudgetPanel t={t} snapshot={snapshot} insights={insights} formats={formats} />
       </div>
       {snapshot && <Provenance t={t} snapshot={snapshot} />}
-    </main>
+    </div>
   );
 }

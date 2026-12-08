@@ -48,7 +48,7 @@ export default async function Page() {
   const locale = await getDocumentLocale();
   const t = locale === "es" ? es : en;
   return (
-    <main id="main" tabIndex={-1} lang={languageTag(locale)} className={page()}>
+    <div lang={languageTag(locale)} className={page()}>
       <article className={card(stack())}>
         <h1>{t.title}</h1>
         <p>{t.intro}</p>
@@ -81,6 +81,6 @@ export default async function Page() {
         </a>
         <ButtonLink href={`/sign-in?locale=${locale}`}>{t.back}</ButtonLink>
       </article>
-    </main>
+    </div>
   );
 }

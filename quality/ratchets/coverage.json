@@ -1,7 +1,20 @@
 {
-  "$comment": "Unit coverage floors for src/**/*.{ts,tsx} (PBO-M2-1), measured with Vitest 5.1 and @vitest/coverage-v8 over every source file, loaded or not, on 2026-11-14. The pre-port 88.28 % branch baseline counted only files that tests imported and included scripts/, so it is not comparable. The floors may only rise (ecosystem 16, ratchets); lowering needs an ADR and the owner. Targets: 80 % branches on src/ and 90 % on auth, permissions and the DAL (testing.md section 1), reached through the component and integration projects and diff coverage on every PR.",
+  "$comment": "Unit coverage floors for src/**/*.{ts,tsx} (PBO-M2-1), measured with Vitest 5.1 and @vitest/coverage-v8 over every source file, loaded or not, on 2026-11-14. The pre-port 88.28 % branch baseline counted only files that tests imported and included scripts/, so it is not comparable. The floors may only rise (ecosystem 16, ratchets); lowering needs an ADR and the owner. Targets: 80 % branches on src/ and 90 % on auth, permissions and the DAL (testing.md section 1), reached through the component and integration projects and diff coverage on every PR. Raised 2026-12-07 (PBO-M6B): the unit project over src/ measured lines 61.41, branches 58.38, functions 54.54, statements 61.82 on develop f1a5e05 (CI log does not print the unit-only table, so measured locally with `vitest run --project unit --coverage`; the CI database job's unit+integration summary on run 47744754190 is higher: 67.37 / 62.67 / 58.75 / 67.71). Floors sit one point under the floored measurement for runner-versus-workstation noise.",
   "scope": "src/**/*.{ts,tsx}",
-  "measured": { "lines": 45.13, "branches": 48.61, "functions": 41.8, "statements": 45.25 },
-  "floors": { "lines": 45, "branches": 48, "functions": 41, "statements": 45 },
-  "targets": { "branches": 80, "authBranches": 90 }
+  "measured": {
+    "lines": 61.41,
+    "branches": 58.38,
+    "functions": 54.54,
+    "statements": 61.82
+  },
+  "floors": {
+    "lines": 60,
+    "branches": 57,
+    "functions": 53,
+    "statements": 60
+  },
+  "targets": {
+    "branches": 80,
+    "authBranches": 90
+  }
 }

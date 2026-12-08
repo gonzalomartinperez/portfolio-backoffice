@@ -30,6 +30,15 @@ const patterns: ReadonlyArray<readonly [RegExp, string]> = [
     redacted,
   ],
   [/\b[A-Za-z0-9_-]{1,40}=[A-Za-z0-9%._~+/-]{16,200}(?:;|$)/g, redacted],
+  // IP addresses (personal data). IPv6 needs at least two groups and a colon pair or eight
+  // groups; IPv4 takes any dotted quad, so a four-part version number such as 1.2.3.4 is also
+  // redacted (accepted false positive: logs should not name four-part versions).
+  [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, redacted],
+  [/(?<![\w:])(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?![\w:])/gi, redacted],
+  [
+    /(?<![\w:])(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4}::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4}(?![\w:])/gi,
+    redacted,
+  ],
   // Opaque credentials: provider keys and any long unbroken token or hex string.
   [/\b[A-Za-z0-9_-]{24,}\b/g, redacted],
 ];

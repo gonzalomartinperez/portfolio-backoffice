@@ -1,4 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import ts from "@typescript/typescript6";
 import { guardErrors } from "./guards.ts";
 
@@ -474,4 +476,26 @@ export function moduleGraphErrors(sources: Record<string, string>): string[] {
     inspectClient(file);
   }
   return errors;
+}
+
+/** Boundary violations of the real tree under `root`, one `file: message` line each. */
+export function treeErrors(root = "src"): string[] {
+  const sources: Record<string, string> = {};
+  const errors: string[] = [];
+  for (const file of readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter(architectureSourceFile)
+    .sort()) {
+    const name = path.join(root, file).split(path.sep).join("/");
+    sources[name] = readFileSync(name, "utf8");
+    for (const error of boundaryErrors(name, sources[name])) errors.push(`${name}: ${error}`);
+  }
+  return [...errors, ...moduleGraphErrors(sources)];
+}
+
+// CLI entry: the scorecard D1 probe runs this and counts a nonzero exit as a failure.
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const errors = treeErrors();
+  for (const error of errors) console.error(error);
+  if (errors.length === 0) console.log("Architecture boundaries: no violations.");
+  process.exitCode = errors.length > 0 ? 1 : 0;
 }

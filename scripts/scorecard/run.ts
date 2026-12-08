@@ -43,6 +43,7 @@ type Inputs = Partial<
   Record<"coverage" | "mutation" | "flaky" | "bundle" | "lighthouse" | "a11y", Artifact>
 > & {
   static?: Measured;
+  ciDuration?: Artifact;
   probes?: Probe[];
   provenance?: Record<string, string>;
   contrast?: number;
@@ -61,10 +62,8 @@ type Reading = {
 type AxisResult = { name: string; readings: Reading[]; gaps: { id: string; reason: string }[] };
 // Missing developer measurements stay explicit until the roadmap supplies their evidence.
 const roadmapGaps: Partial<Record<Axis, string>> = {
-  D1: "Guard output integration arrives with G1-G10 in M4",
   D2: "Lint/type counts arrive with the full scorecard in PBO-M2-11 part 2",
   D3: "Diff coverage and integration evidence arrive in PBO-M2-11 part 2",
-  D4: "CI duration evidence arrives in PBO-M2-11 part 2",
   D5: "CodeQL, zizmor and image-scan aggregation is not automated yet",
   D7: "Live SLO evidence arrives at MV",
 };
@@ -327,9 +326,54 @@ function warnAges(c: Collector, ratchets: Ratchets, today: number) {
   }
 }
 
+/**
+ * D4 from `scripts/ci-duration.ts --out`: p50 and p95 wall minutes of recent pull-request runs per
+ * class against the committed baseline plus slack. In report mode (the ratchet file's mode) a rise
+ * is a named gap, as the script itself only fails with --enforce; over-budget stays a gap because
+ * the budgets are a roadmap target (M1 acceptance), not a ratchet.
+ */
+function ciDurationReadings(c: Collector, inputs: Inputs, ratchets: Ratchets) {
+  if (!inputs.ciDuration) {
+    c.gap("D4", "ci-duration", "--ci-duration unavailable (needs the GitHub API)");
+    return;
+  }
+  const readings = record(field(inputs.ciDuration.data, "readings") ?? {});
+  if (Object.keys(readings).length === 0)
+    c.gap("D4", "ci-duration", "No pull-request runs measured");
+  for (const [runClass, data] of Object.entries(readings))
+    ciClassReadings(c, runClass, data, ratchets["ci-duration.json"], inputs.ciDuration.source);
+}
+
+function ciClassReadings(
+  c: Collector,
+  runClass: string,
+  data: unknown,
+  file: unknown,
+  source: string,
+) {
+  const enforce = field(file, "mode") === "enforce";
+  const slack = optionalNumber(field(file, "slackMinutes")) ?? 0;
+  for (const key of ["p50Minutes", "p95Minutes"] as const) {
+    const value = number(field(data, key));
+    const base = optionalNumber(field(file, "baseline", runClass, key));
+    const id = `ci-duration.${runClass}.${key}`;
+    if (base === null) c.gap("D4", id, `${value} min has no baseline in ci-duration.json`);
+    else if (enforce || value <= base + slack)
+      c.add("D4", id, value, base + slack, "lower", source);
+    else
+      c.gap("D4", id, `${value} min exceeds baseline ${base} + ${slack} (ratchet in report mode)`);
+  }
+  if (field(data, "withinBudget") === false)
+    c.gap(
+      "D4",
+      `ci-duration.${runClass}.budget`,
+      `p50 ${number(field(data, "p50Minutes"))} / p95 ${number(field(data, "p95Minutes"))} min over the ${number(field(data, "budgetP50Minutes"))} / ${number(field(data, "budgetP95Minutes"))} min budget`,
+    );
+}
+
 function probeReadings(c: Collector, probes: readonly Probe[] | undefined) {
   if (probes === undefined) {
-    for (const axis of ["D5", "D7", "D8"] as const)
+    for (const axis of ["D1", "D5", "D7", "D8"] as const)
       c.gap(axis, "probes", "evidence probes did not run");
     return;
   }
@@ -377,6 +421,7 @@ export function evaluate(measured: Inputs, ratchets: Ratchets, date: string) {
   countReadings(c, inputs);
   routeReadings(c, inputs, ratchets);
   probeReadings(c, inputs.probes);
+  ciDurationReadings(c, inputs, ratchets);
   const scores = judgementReadings(axes, ratchets);
   const judgement = ratchets["scorecard.json"];
   warnAges(c, ratchets, dateValue(date));
@@ -420,6 +465,7 @@ const flags = [
   "run-url",
   "date",
   "provenance",
+  "ci-duration",
 ];
 const usage = `Usage: node scripts/scorecard/run.ts ${flags.map((flag) => `[--${flag} <value>]`).join(" ")}`;
 export function parseArgs(args: string[]): Record<string, string> {
@@ -500,6 +546,19 @@ function provenance(file: string): Record<string, string> {
   return Object.fromEntries(entries.map(([key, value]) => [key, text(value)]));
 }
 
+/** Reads the JSON file named by an option; a path that does not exist is an error. */
+function readArtifact(
+  options: ReturnType<typeof parseArgs>,
+  flag: string,
+  cwd: string,
+): Artifact | undefined {
+  const source = options[flag];
+  if (!source) return undefined;
+  const file = path.resolve(cwd, source);
+  if (!existsSync(file)) throw new Error(`--${flag} file does not exist: ${source}`);
+  return { source, data: readJson(file) };
+}
+
 async function readInputs(options: ReturnType<typeof parseArgs>, cwd: string): Promise<Inputs> {
   const inputs: Inputs = {
     commit:
@@ -509,12 +568,11 @@ async function readInputs(options: ReturnType<typeof parseArgs>, cwd: string): P
   if (options["run-url"]) inputs.runUrl = options["run-url"];
   if (options.provenance) inputs.provenance = provenance(path.resolve(cwd, options.provenance));
   for (const key of ["coverage", "mutation", "flaky", "bundle", "lighthouse", "a11y"] as const) {
-    const source = options[key];
-    if (!source) continue;
-    const file = path.resolve(cwd, source);
-    if (!existsSync(file)) throw new Error(`--${key} file does not exist: ${source}`);
-    inputs[key] = { source, data: readJson(file) };
+    const artifact = readArtifact(options, key, cwd);
+    if (artifact) inputs[key] = artifact;
   }
+  const ciDuration = readArtifact(options, "ci-duration", cwd);
+  if (ciDuration) inputs.ciDuration = ciDuration;
   return inputs;
 }
 
