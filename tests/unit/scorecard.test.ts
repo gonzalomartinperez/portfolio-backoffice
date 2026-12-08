@@ -4,8 +4,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test, vi } from "vitest";
+import { NOISE } from "../../scripts/lighthouse-gate.ts";
 import { measureEvidence, staleArtifacts } from "../../scripts/scorecard/evidence.ts";
-import { evaluate as evaluateRaw, main, parseArgs } from "../../scripts/scorecard/run.ts";
+import {
+  evaluate as evaluateRaw,
+  main,
+  parseArgs,
+  routeBound,
+} from "../../scripts/scorecard/run.ts";
 
 vi.mock("node:child_process", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:child_process")>()),
@@ -116,11 +122,11 @@ test("route budgets compare both directions and expose missing baseline metrics"
   const result = evaluate(
     {
       bundle: artifact({ routes: { "/": { bytes: 101 } } }),
-      lighthouse: artifact({ routes: { "/": { performance: 89 } } }),
+      lighthouse: artifact({ routes: { "/": { accessibility: 89 } } }),
     },
     {
       "bundle.json": { baseline: { routes: { "/": { bytes: 100 }, "/access": { bytes: 50 } } } },
-      "lighthouse.json": { baseline: { routes: { "/": { performance: 90 } } } },
+      "lighthouse.json": { baseline: { routes: { "/": { accessibility: 90 } } } },
     },
     date,
   );
@@ -165,20 +171,21 @@ test("bad CLI flags exit 2 with usage before reading inputs", async () => {
 
 test("Lighthouse timing and size metrics decrease while scores increase", () => {
   const metrics = {
-    tbt: 101,
+    tbt: 1001,
     cls: 1,
-    lcp: 101,
+    lcp: 1001,
     fcp: 101,
     si: 101,
     ttfb: 101,
     customMs: 101,
     transferBytes: 101,
     performance: 89,
+    accessibility: 89,
   };
   const baseline = Object.fromEntries(
     Object.keys(metrics).map((key) => [
       key,
-      key === "performance" ? 90 : key === "cls" ? 0.1 : 100,
+      key === "performance" || key === "accessibility" ? 100 : key === "cls" ? 0.1 : 100,
     ]),
   );
   const result = evaluate(
@@ -188,6 +195,48 @@ test("Lighthouse timing and size metrics decrease while scores increase", () => 
   );
   assert.equal(result.scorecard.summary.regression, Object.keys(metrics).length);
   assert.equal(reading(result, "lighthouse./.tbt").better, "lower");
+});
+
+// Per metric: the last value the gate accepts passes, one step beyond it regresses.
+const edges: [key: string, baseline: number, inside: number, outside: number][] = [
+  ["performance", 97, 92, 91],
+  ["accessibility", 100, 100, 99],
+  ["bestPractices", 100, 100, 99],
+  ["tbt", 71, 156, 157],
+  ["lcp", 2549, 3286, 3287],
+  ["cls", 0.1, 0.12, 0.13],
+  ["scriptBytes", 155131, 157194, 157195],
+];
+
+test("a reading inside the gate's noise limit is not a regression, one outside it is", () => {
+  assert.deepEqual(edges.map(([key]) => key).sort(), Object.keys(NOISE).sort());
+  for (const [key, baseline, inside, outside] of edges) {
+    const run = (value: number) =>
+      evaluate(
+        { lighthouse: artifact({ routes: { "/": { [key]: value } } }) },
+        { "lighthouse.json": { baseline: { routes: { "/": { [key]: baseline } } } } },
+        date,
+      );
+    const status = (value: number) => reading(run(value), `lighthouse./.${key}`).status;
+    assert.equal(status(inside), "pass", `${key} ${inside} is inside the limit`);
+    assert.equal(status(outside), "regression", `${key} ${outside} is outside the limit`);
+  }
+});
+
+test("the bundle script bytes use the gate's limit and the reading keeps the raw ratchet", () => {
+  const result = evaluate(
+    { bundle: artifact({ routes: { "/": { scriptBytes: 157_194 } } }) },
+    { "bundle.json": { baseline: { routes: { "/": { scriptBytes: 155_131 } } } } },
+    date,
+  );
+  assert.equal(reading(result, "bundle./.scriptBytes").status, "pass");
+  assert.equal(reading(result, "bundle./.scriptBytes").ratchet, 155_131);
+});
+
+test("metrics the gate does not budget stay strict and a missing ratchet has no bound", () => {
+  assert.equal(routeBound("fcp", 100), 100);
+  assert.equal(routeBound("constructor", 100), 100);
+  assert.equal(routeBound("tbt", null), null);
 });
 
 test("an omitted metric in a measured route regresses", () => {

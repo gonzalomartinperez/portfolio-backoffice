@@ -12,6 +12,7 @@ import {
 } from "../check-static-ratchets.ts";
 import { compareToBaseline, measureTheme } from "../check-tokens.ts";
 import { errorMessage, field, list, record, text } from "../json.ts";
+import { limit, type Metrics, NOISE } from "../lighthouse-gate.ts";
 import { measureEvidence, type Probe, staleArtifacts } from "./evidence.ts";
 
 const names = {
@@ -122,11 +123,12 @@ function collector() {
     better: Reading["better"],
     source: string,
     failed = false,
+    bound: number | null = ratchet,
   ) => {
     const regression =
       failed ||
       value === null ||
-      (ratchet !== null && (better === "higher" ? value < ratchet : value > ratchet));
+      (bound !== null && (better === "higher" ? value < bound : value > bound));
     axis(id).readings.push({
       id: metric,
       value,
@@ -264,6 +266,14 @@ function routeReadings(c: Collector, inputs: Inputs, ratchets: Ratchets) {
       routeMetrics(c, key, route, routes[route], baseline[route], input.source);
   }
 }
+/**
+ * The gate's own limit (scripts/lighthouse-gate.ts NOISE) for the metrics it budgets, so a reading
+ * the gate accepts is not a scorecard regression; any other metric is compared strictly.
+ */
+export function routeBound(metric: string, ratchet: number | null): number | null {
+  if (ratchet === null || !Object.hasOwn(NOISE, metric)) return ratchet;
+  return limit(metric as keyof Metrics, ratchet);
+}
 function routeMetrics(
   c: Collector,
   key: "bundle" | "lighthouse",
@@ -280,13 +290,16 @@ function routeMetrics(
       key === "bundle" ||
       ["tbt", "cls", "lcp", "fcp", "si", "ttfb"].includes(metric) ||
       /(?:Ms|Bytes)$/.test(metric);
+    const ratchet = optionalNumber(limits[metric]);
     c.add(
       "D6",
       id,
       optionalNumber(metrics[metric]),
-      optionalNumber(limits[metric]),
+      ratchet,
       lower ? "lower" : "higher",
       source,
+      false,
+      routeBound(metric, ratchet),
     );
   }
 }

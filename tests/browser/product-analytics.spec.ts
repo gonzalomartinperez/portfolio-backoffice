@@ -223,16 +223,29 @@ test("product and privacy content reflow with doubled text on a narrow viewport"
   }
 });
 
-test("the daily chart library loads when its box nears the viewport", { tag: "@viewer" }, async ({
-  page,
-}) => {
-  test.skip(!available, "Available fixture only");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/analytics?locale=en");
-  const plot = page.locator("[data-chart]");
-  await expect(plot).toHaveAttribute("data-chart", "idle");
-  expect((await plot.boundingBox())?.y).toBeGreaterThan(844 + 200);
-  await expect(page.locator(".recharts-surface")).toHaveCount(0);
-  await plot.scrollIntoViewIfNeeded();
-  await expect(page.locator(".recharts-surface")).toBeVisible();
+// The viewport belongs to the browser context, not to a later resize, so the first layout is the
+// phone layout. The pre-scroll state is read in one synchronous in-page snapshot: separate locator
+// calls raced the observer swapping the placeholder out (a null bounding box, 1 failure in 5
+// repeats on the nightly detector; suspected cause: a layout at another width before the resize
+// landed, not proven). The snapshot is atomic, so it cannot fail on a swap that happens between
+// two assertions.
+test.describe("lazy daily chart on a phone viewport", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the daily chart library loads when its box nears the viewport", { tag: "@viewer" }, async ({
+    page,
+  }) => {
+    test.skip(!available, "Available fixture only");
+    await page.goto("/analytics?locale=en");
+    await expect(page.locator("[data-chart]")).toBeAttached();
+    const before = await page.evaluate(() => ({
+      state: document.querySelector("[data-chart]")?.getAttribute("data-chart"),
+      top: document.querySelector("[data-chart]")?.getBoundingClientRect().top ?? 0,
+      surfaces: document.querySelectorAll(".recharts-surface").length,
+    }));
+    expect(before).toMatchObject({ state: "idle", surfaces: 0 });
+    expect(before.top).toBeGreaterThan(844 + 200);
+    await page.locator("[data-chart]").scrollIntoViewIfNeeded();
+    await expect(page.locator(".recharts-surface")).toBeVisible();
+  });
 });

@@ -378,7 +378,9 @@ contrast checkers, including the same knip category and per-file complexity comp
 as `quality:static`. Locally, only a tool spawn error with code `EPERM` or `ENOENT`
 permits the labelled committed baseline; tool output never triggers fallback. When `CI`
 is set, measurement errors return 2 without fallback. Readings
-carry their source and threshold; absent inputs are named gaps, never zero. Evaluator
+carry their source and threshold; absent inputs are named gaps, never zero. Bundle and Lighthouse
+route readings regress at the budget gate's own limit (`limit()` and `NOISE` in
+`scripts/lighthouse-gate.ts`), not at the raw ratchet; the reading keeps the raw ratchet. Evaluator
 scores for P1–P6 and R1–R7 come from `quality/ratchets/scorecard.json` when available.
 
 The command writes `scorecard.json` before returning 1 for a regression, including any
