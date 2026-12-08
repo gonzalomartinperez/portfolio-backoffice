@@ -111,12 +111,12 @@ Logging and Error Handling.
 
 | Req | Control | Status | Evidence | Test |
 | --- | --- | --- | --- | --- |
-| V16.3.1 | Authentication events are recorded: sign-in, admission, denial, link, sign-out | partially: denial, sign-in, link and sign-out are best effort; `account_not_linked` refusals are not recorded | `src/features/audit/adapters/pg-audit-trail.ts`; `migrations/002-audit.sql` | `tests/integration/auth.test.ts`; `tests/unit/audit.test.ts` |
+| V16.3.1 | Authentication events are recorded: sign-in, admission, denial, link, sign-out | partially: denial, sign-in, link and sign-out are best effort; `account_not_linked` refusals are not recorded | `src/features/audit/adapters/pg-audit-trail.ts`; `migrations/0002_audit.sql` | `tests/integration/auth.test.ts`; `tests/unit/audit.test.ts` |
 | V16.3.2 | Failed authorization is logged | partially: admission denials are; page-level redirects for a missing session are not | `src/features/auth/adapters/store.ts` | `tests/integration/auth.test.ts` |
-| V16.2.1 | Entries carry when, who and what | met: UTC `timestamptz`, actor hash or id, action, subject, request id | `migrations/002-audit.sql` | `tests/integration/auth.test.ts` |
+| V16.2.1 | Entries carry when, who and what | met: UTC `timestamptz`, actor hash or id, action, subject, request id | `migrations/0002_audit.sql` | `tests/integration/auth.test.ts` |
 | V16.2.5 | Sensitive data is excluded from logs | met: audit rows hold no email, token, IP or agent; application logs are static literals | `src/features/audit/adapters/pg-audit-trail.ts` | `tests/unit/log-redaction.test.ts`; `tests/unit/audit.test.ts` |
 | V16.4.1 | Log injection | n/a: log arguments are single static literals; audit values are parameters | `src/server/auth/runtime.ts` | `tests/unit/log-redaction.test.ts` |
-| V16.4.2 | Logs cannot be modified | met against the runtime role and row updates by any role; the table owner or a superuser can still drop or disable the trigger, and `TRUNCATE` stays an owner maintenance action | `migrations/002-audit.sql` | `tests/integration/auth.test.ts` |
+| V16.4.2 | Logs cannot be modified | met against the runtime role and row updates by any role; the table owner or a superuser can still drop or disable the trigger, and `TRUNCATE` stays an owner maintenance action | `migrations/0002_audit.sql` | `tests/integration/auth.test.ts` |
 | V16.4.3 | Logs go to a separate system | gap: the audit trail shares the application database; no external sink or alerting | none | none |
 | V16.1.1 | Inventory of logging | partially: the audit trail is documented; there is no inventory of runtime and proxy logs | [authentication](../explanation/authentication.md) | none |
 | V16.5.1 | Generic error responses with no internals | met for health, readiness, operations and the data validators; the fixed 503 body of the auth handler is not asserted by a test | `src/app/api/auth/[...all]/route.ts`; `src/app/api/ready/route.ts` | `tests/unit/security-headers.test.ts`; `tests/unit/dto-leak.test.ts`; `tests/unit/operations.test.ts` |

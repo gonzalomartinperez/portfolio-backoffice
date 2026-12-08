@@ -9,7 +9,7 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci --ignore-scripts --no-audit --no-fund
-COPY next.config.ts next-env.d.ts tsconfig.json ./
+COPY next.config.ts next-env.d.ts tsconfig.json .postcssrc.json ./
 COPY src ./src
 COPY contracts/assistant-api/operations.types.d.ts contracts/assistant-api/product-analytics.types.d.ts contracts/assistant-api/feedback.types.d.ts ./contracts/assistant-api/
 COPY contracts/assistant-api/product-analytics-v2.types.d.ts contracts/assistant-api/product-analytics-v2.schema.json ./contracts/assistant-api/

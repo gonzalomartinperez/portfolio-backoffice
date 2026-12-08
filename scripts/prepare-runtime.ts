@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import ts from "@typescript/typescript6";
 import { nodeFileTrace } from "@vercel/nft";
@@ -23,6 +23,7 @@ export function runtimeTracePath(path: string): string {
     path.split("/").some((part) => part === ".." || part === "." || part === "") ||
     !(
       path.startsWith("node_modules/") ||
+      /^migrations\/\d{4}_[a-z][a-z0-9_]*\.sql$/.test(path) ||
       [
         "src/server/auth/config.ts",
         "src/server/auth/runtime.ts",
@@ -36,10 +37,11 @@ export function runtimeTracePath(path: string): string {
         "src/features/auth/adapters/pg/transaction.ts",
         "src/features/auth/adapters/store.ts",
         "src/features/auth/domain/access.ts",
+        "src/server/log.ts",
+        "src/server/env.ts",
         "scripts/auth-migrate.ts",
         "package.json",
-        "migrations/001-access.sql",
-        "migrations/002-audit.sql",
+        "src/server/db/migrate.ts",
         "migrations/runtime-grants.sql",
       ].includes(path)
     ) ||
@@ -48,6 +50,14 @@ export function runtimeTracePath(path: string): string {
   )
     throw new Error("Unexpected migration trace path.");
   return path;
+}
+
+// Every versioned migration on disk must have been traced into the image: a file the runner lists
+// but the trace missed would otherwise only fail on the first deploy.
+async function migrationFiles(base: string): Promise<string[]> {
+  return (await readdir(resolve(base, "migrations"))).filter((name) =>
+    /^\d{4}_[a-z][a-z0-9_]*\.sql$/.test(name),
+  );
 }
 
 export async function prepareRuntime(root = process.cwd()) {
@@ -86,8 +96,8 @@ export async function prepareRuntime(root = process.cwd()) {
   const files = [...trace.fileList].map(runtimeTracePath).sort();
   if (
     !files.includes("scripts/auth-migrate.ts") ||
-    !files.includes("migrations/001-access.sql") ||
-    !files.includes("migrations/002-audit.sql")
+    !files.includes("src/server/db/migrate.ts") ||
+    (await migrationFiles(base)).some((name) => !files.includes(`migrations/${name}`))
   )
     throw new Error("Migration trace is incomplete.");
   let addedBytes = 0;

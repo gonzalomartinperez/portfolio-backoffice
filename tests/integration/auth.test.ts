@@ -669,14 +669,136 @@ test("the runtime role can append and read the audit trail but never rewrite it"
   }
 });
 
+test("the migration ledger records each file once and re-runs change nothing", async () => {
+  const migrator = new pg.Pool({ connectionString: migrationDatabaseUrl, max: 1 });
+  try {
+    runMigrationCli();
+    const first = await migrator.query(
+      "SELECT id, checksum, applied_at FROM schema_migrations ORDER BY id",
+    );
+    assert.deepEqual(
+      first.rows.map((row) => row.id),
+      ["0001_access", "0002_audit"],
+    );
+    runMigrationCli();
+    const second = await migrator.query(
+      "SELECT id, checksum, applied_at FROM schema_migrations ORDER BY id",
+    );
+    assert.deepEqual(second.rows, first.rows);
+  } finally {
+    await migrator.end();
+  }
+});
+
+test("a pre-ledger database is adopted: the first run records the files without data loss", async () => {
+  const migrator = new pg.Pool({ connectionString: migrationDatabaseUrl, max: 1 });
+  try {
+    runMigrationCli();
+    await migrator.query(
+      `INSERT INTO "user"(id,name,email,"emailVerified","createdAt","updatedAt") VALUES('adopt-owner','Adopt','adopt@example.com',true,now(),now())`,
+    );
+    await migrator.query(
+      "INSERT INTO backoffice_member(user_id,role) VALUES('adopt-owner','owner')",
+    );
+    // The pre-ledger runner left no table behind.
+    await migrator.query("DROP TABLE schema_migrations");
+    runMigrationCli();
+    const ledger = await migrator.query("SELECT id FROM schema_migrations ORDER BY id");
+    assert.deepEqual(
+      ledger.rows.map((row) => row.id),
+      ["0001_access", "0002_audit"],
+    );
+    const member = await migrator.query(
+      "SELECT role FROM backoffice_member WHERE user_id='adopt-owner'",
+    );
+    assert.equal(member.rows[0]?.role, "owner");
+  } finally {
+    await migrator.end();
+  }
+});
+
+test("an edited applied migration stops the run and changes nothing", async () => {
+  const { applyMigrations, readMigrations } = await import("../../src/server/db/migrate.ts");
+  const pool = new pg.Pool({ connectionString: migrationDatabaseUrl, max: 2 });
+  let original: string | undefined;
+  try {
+    runMigrationCli();
+    original = (await pool.query("SELECT checksum FROM schema_migrations WHERE id='0001_access'"))
+      .rows[0]?.checksum;
+    assert.ok(original);
+    await pool.query("UPDATE schema_migrations SET checksum=repeat('0',64) WHERE id='0001_access'");
+    const before = await pool.query(
+      "SELECT id, checksum, applied_at FROM schema_migrations ORDER BY id",
+    );
+    const client = await pool.connect();
+    try {
+      await assert.rejects(
+        applyMigrations(client, await readMigrations()),
+        /Applied migration was modified: 0001_access/,
+      );
+      // The advisory lock was released: the same connection can take it again at once.
+      const lock = await client.query("SELECT pg_try_advisory_lock(183542029) AS locked");
+      assert.equal(lock.rows[0]?.locked, true);
+      await client.query("SELECT pg_advisory_unlock(183542029)");
+    } finally {
+      client.release();
+    }
+    const after = await pool.query(
+      "SELECT id, checksum, applied_at FROM schema_migrations ORDER BY id",
+    );
+    assert.deepEqual(after.rows, before.rows);
+    // The CLI refuses too, with its one static message.
+    assert.throws(() => runMigrationCli(), /Isolated IAM migration command failed/);
+  } finally {
+    // Later tests in this file share the database; put the recorded checksum back.
+    if (original)
+      await pool.query("UPDATE schema_migrations SET checksum=$1 WHERE id='0001_access'", [
+        original,
+      ]);
+    await pool.end();
+  }
+});
+
+test("a second runner waits for the migration lock", async () => {
+  const { withMigrationLock } = await import("../../src/server/db/migrate.ts");
+  const pool = new pg.Pool({ connectionString: migrationDatabaseUrl, max: 2 });
+  const [first, second] = await Promise.all([pool.connect(), pool.connect()]);
+  try {
+    const order: string[] = [];
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const holder = withMigrationLock(first, async () => {
+      order.push("first");
+      await held;
+      order.push("first-done");
+    });
+    // Wait until the first runner really holds the lock.
+    while (!order.includes("first")) await new Promise((resolve) => setTimeout(resolve, 20));
+    const waiter = withMigrationLock(second, async () => {
+      order.push("second");
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.deepEqual(order, ["first"]);
+    release();
+    await Promise.all([holder, waiter]);
+    assert.deepEqual(order, ["first", "first-done", "second"]);
+  } finally {
+    first.release();
+    second.release();
+    await pool.end();
+  }
+});
+
 test("re-running the migration keeps legacy audit rows and narrows the runtime grants", async () => {
   const migrator = new pg.Pool({ connectionString: migrationDatabaseUrl, max: 1 });
   const runtime = new pg.Pool({ connectionString: databaseUrl, max: 1 });
   try {
     runMigrationCli();
     await migrator.query(resetStatement);
-    // Rebuild the pre-002 audit table exactly as 001-access.sql defines it, with its old grant.
-    const legacy = (await readFile("migrations/001-access.sql", "utf8")).match(
+    // Rebuild the pre-0002 audit table exactly as 0001_access.sql defines it, with its old grant.
+    const legacy = (await readFile("migrations/0001_access.sql", "utf8")).match(
       /CREATE TABLE IF NOT EXISTS backoffice_access_audit \([^;]*\);/,
     )?.[0];
     assert.ok(legacy);
@@ -698,6 +820,9 @@ test("re-running the migration keeps legacy audit rows and narrows the runtime g
     assert.equal(before.rowCount, 1);
     await runtime.query("UPDATE backoffice_access_audit SET subject_id=subject_id");
 
+    // The ledger already records 0002 from the first run. Drop that row: this database is one
+    // migration behind (N-1), so the runner must apply 0002 again over the legacy table.
+    await migrator.query("DELETE FROM schema_migrations WHERE id='0002_audit'");
     runMigrationCli();
     runMigrationCli();
 

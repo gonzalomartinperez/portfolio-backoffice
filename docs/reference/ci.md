@@ -13,12 +13,12 @@ release tag in a comment.
 | docs | shared `docs.yml` | every run (`base`) | markdownlint (`.markdownlint-cli2.jsonc`) and lychee offline link and fragment check |
 | security | shared `security.yml` | every run (`base`) | zizmor, actionlint, gitleaks and dependency review with the licence allow-list |
 | static | this repository | docs, harness, code, contract, workflow | Frozen installs, both `npm audit` runs, `npm run check` (format, lint, types, Vitest unit/contract/architecture tests with the coverage floors of `quality/ratchets/coverage.json`, docs, licences, skills, public-file and history secret scan) and generated-contract drift |
-| database | this repository | code, contract, workflow | Unit and `integration` Vitest projects with coverage (`npm run test:coverage`, Testcontainers PostgreSQL 18, digest pinned); on pull requests the diff coverage gate (`scripts/diff-coverage.ts`): changed executable lines of TypeScript modules under `src/` outside `src/app/` need 90 % on auth and DAL code and 80 % elsewhere (`.tsx` joins with the component project) |
-| component | this repository | code, contract, workflow | The `component` Vitest project (Browser Mode, Playwright provider, headless Chromium and WebKit) against `tests/component/**/*.test.tsx`; browsers installed with `playwright install --with-deps --only-shell chromium webkit`; no PostgreSQL |
+| database | this repository | code, contract, workflow | Unit and `integration` Vitest projects with coverage (`npm run test:coverage`, Testcontainers PostgreSQL 18, digest pinned); on pull requests the diff coverage gate (`scripts/diff-coverage.ts`): changed executable lines of TypeScript modules under `src/` outside `src/app/` need 90 % on auth and DAL code and 80 % elsewhere (`.tsx` joins with the component project; until then changed `.tsx` and `src/app/` lines that unit and integration tests never run are listed as a non-failing notice) |
+| component | this repository | code, contract, workflow | The `component` Vitest project (Browser Mode, Playwright provider, headless Chromium and WebKit) against `tests/component/**/*.test.tsx`; browsers installed with `playwright install --with-deps --only-shell chromium webkit`; no PostgreSQL. A second step, `npm run test:component:coverage`, reruns the project in Chromium only with V8 coverage (the V8 provider needs the Chrome DevTools Protocol, which WebKit lacks) and uploads `component-coverage` (lcov and summary, seven days). Measure only: no gate consumes it yet |
 | build | this repository | code, contract, workflow | Build the image once as a tarball artifact with its SHA-256; file-listing and secret checks before upload |
 | scan | this repository | code, contract, workflow | Load that tarball; container-structure-test, dockle, Grype (fixable HIGH/CRITICAL fail) and a Syft CycloneDX SBOM artifact |
 | container | this repository | code, contract, workflow | Load that tarball; migrated readiness, bounded runtime, anonymous workload and SIGTERM |
-| browser | this repository | code, contract, workflow | Load that tarball and run the Playwright suite against it with the PostgreSQL service |
+| browser | this repository | code, contract, workflow | Matrix of five jobs: shards 1-4 each load the tarball and run a quarter of the Playwright suite (`--shard=N/4`) against their own PostgreSQL service; shard 0 runs only the visual baseline |
 | mutation | this repository | code, contract, workflow | StrykerJS on changed scoped files in pull requests; explicit no-op on other events |
 | ci-gate | shared `ci-gate` action | always | Fails unless every selected job succeeded; a skipped job passes only when classify did not select it |
 
@@ -28,6 +28,24 @@ always run everything. `deps-weekly` (Dependabot branches or the `deps-weekly` l
 everything. A docs-only change runs docs, security and static (about two minutes).
 `tests/unit/ci-profile.test.ts` fails when a tracked file matches no profile, when the job
 names in the map and the workflow disagree, or when `ci-gate` does not need every job.
+
+## CI duration evidence
+
+`node scripts/ci-duration.ts [--runs 30] [--write] [--enforce]` reads the last successful
+`pull_request` runs of `ci.yml` and their jobs through the REST API (`gh api`, no GraphQL),
+computes wall-clock p50 and p95 (run start to the last job completion, nearest rank) and the p50
+of the longest runner queue wait, and compares them with the budgets of
+`.github/ci-profile.json`. A run whose Browser tests job was not skipped counts as class `code` (profile `code` budget, 6 and 12
+minutes); other runs count as `docs` (profile `docs` budget, 2 and 4 minutes). The committed
+baseline is `quality/ratchets/ci-duration.json` (mode `report`; the field is informational): the
+script prints the reading and fails only with `--enforce`, when p50 or p95 rise more than
+`slackMinutes` over the baseline; `withinBudget: false` never fails by itself. `--write` keeps
+the lower of the committed and the new value per class, so the baseline only falls; run it
+after a verified speed-up in the same PR. The first reading (2026-12-06, last 30 successful PR
+runs, before browser sharding) was `code` 24 runs p50 9.5 min and p95 26.2 min against 6 and 12,
+and `docs` 6 runs p50 2.2 min and p95 5.9 min against 2 and 4. The p50 of the longest runner
+queue wait was under a minute, so the time is the job chain itself (static, build, then the
+browser job), with long tails from busy runner pools.
 
 ## Local browser lease and redacted history checks
 
@@ -67,6 +85,23 @@ accessibility case in both operational fixture modes. Public CI uploads only syn
 screenshots, for seven days; images, logs, environment files, sessions, invitation links,
 traces, Playwright blob reports and database dumps are never uploaded.
 
+### Browser sharding
+
+The `browser` job is a matrix (`fail-fast: false`) so the Playwright suite no longer runs in one
+~6.5 minute job. Shards 1-4 each install the image, start their own PostgreSQL service and
+container, and run `--shard=N/4` for the available fixture and again for `operational failure`.
+`fullyParallel` makes Playwright split by test, and the `setup` and `cleanup` dependency projects
+run in every shard (they are not part of the partition). Shard 0 only runs the `visual-*`
+projects in the pinned Playwright container, which need a fresh database. `ci-gate` still needs
+the single job id `browser`, so the required context stays `ci-gate`; GitHub reports the matrix
+as `Browser tests (0)` to `Browser tests (4)`.
+
+Completeness is checked in the job, not assumed: each shard compares `playwright test --list
+--shard=N/4` with the tests its blob report says it executed, and shard 1 also checks that the
+four shard lists are disjoint and equal the unsharded list
+(`scripts/check-browser-shards.ts`, tests in `tests/unit/check-browser-shards.test.ts`). To change
+the shard count edit the `shard` matrix list and `SHARD_TOTAL` together.
+
 ### Browser journeys, projects and reports
 
 Browser tests live in journey files under `tests/browser/` (`access-control`, `owner-overview`,
@@ -88,9 +123,10 @@ and narrow-viewport journeys also carry `@mobile`.
 - The unavailable-state fixture is selected with `--grep "operational failure"`, the available
   one with `--grep-invert "operational failure"`; the `setup` project still runs under both.
 - On CI the reporters are `list` and `blob` (locally `list` and `html`), and traces are off.
-  The blob reports stay on the runner, ready for `npx playwright merge-reports` when the job
-  is sharded; they are not uploaded, because failure attachments (`error-context.md` page
-  snapshots) can contain a fixture invitation link.
+  The blob reports stay on the runner, where each shard merges its own with
+  `npx playwright merge-reports --reporter=json` for the completeness check below; they are not
+  uploaded, because failure attachments (`error-context.md` page snapshots) can contain a
+  fixture invitation link.
 - `failOnFlakyTests` is on for runs targeting `main`, which includes the release pull request
   (`GITHUB_BASE_REF` or `GITHUB_REF` is main, or a `main` merge-queue ref), and when
   `PLAYWRIGHT_FAIL_ON_FLAKY=1`; on other pull requests a test that passes only on its one
@@ -109,12 +145,12 @@ no serious or critical violation, then no violation at all (`expectNoWcagViolati
 `keyboard.spec.ts` covers the skip link, visible focus on primary controls and reduced motion;
 `reflow.spec.ts` checks no horizontal overflow (document, body and elements in `main`, except
 intentional scrollers) at 320 and 640 CSS px (400 % and 200 % zoom of
-1280 px) in en and es. Dialog Escape and focus restoration stay in `access-control.spec.ts`.
+1280 px) plus 1920 px, in en and es. Dialog Escape and focus restoration stay in `access-control.spec.ts`.
 
 ### Visual regression baseline (pre-redesign)
 
 `tests/browser/visual.spec.ts` (tag `@visual`) captures the **current** UI as the safety net for
-M3-M4: overview, analytics, access, sign-in (EN and ES) and privacy (EN), each in dark and light at
+M3-M4: overview, analytics, access, sign-in and privacy (EN and ES), each in dark and light at
 390, 768 and 1440 px, full page, with reduced motion and CSS animations disabled
 (`maxDiffPixelRatio` 0.002). The baselines in `tests/browser/__screenshots__/` are labelled
 pre-redesign and are re-approved at M5. The `visual-*` projects exist only with `VISUAL=1`, and the
@@ -278,10 +314,8 @@ the runner.
 
 ## Required check
 
-Branch protection still requires the context **Required checks**. A tiny `required-checks`
-alias job with that display name mirrors `ci-gate` (it passes only when `ci-gate` succeeded),
-so both contexts exist on every run. The owner-supervised ruleset step (PBO-M1-11) can then
-require `ci-gate` without a protection gap and delete the alias afterwards.
+The only required context is `ci-gate`, enforced by the `standard-develop` and `standard-main`
+rulesets. The transitional `Required checks` alias job was deleted after the ruleset switch.
 
 ## Release
 
@@ -334,6 +368,20 @@ warn-mode ratchet older than 14 days or missing a valid `warnSince` date (future
 or malformed input, including an explicit path that does not exist, return 2; a successful evaluation returns 0. The nightly `scorecard`
 job measures unit coverage, downloads the flaky report when available and retains the
 scorecard artifact for 14 days, including when evaluation finds a regression.
+
+Automatic probes (`scripts/scorecard/evidence.ts`) add readings where an axis had none: D5 the public-file secret scan (needs full git history, so the nightly job checks out
+all history) and the presence of the threat model and control map, D7 the presence of the SLO document and the structured logger
+(absent files are named gaps), D8 the docs and skills checks and the README length (80 to 180
+lines). A probe is a reading with threshold 0 (lower is better), or a named gap when it cannot be
+measured; a timeout or signal is a gap and a spawn failure follows the same `EPERM`/`ENOENT` rule as the
+static tools. Without any probe result (fallback) D5, D7 and D8 each carry a `probes` gap. The
+D1 guard stays a roadmap gap until the guards expose a CLI.
+
+Same-commit evidence: `--provenance <file>` takes `{ "mutation": "<sha>", "bundle": "<sha>" }`
+and the run compares each entry with `--commit`. A `mutation`, `bundle`, `lighthouse` or `a11y`
+artifact whose recorded commit is missing or different is dropped, recorded as an
+`<artifact>.evidence-commit` regression (exit 1) and a named gap, so stale evidence never yields
+a verdict. `coverage` and `flaky` are produced in the same job and need no entry.
 
 Scorecard artifact formats:
 

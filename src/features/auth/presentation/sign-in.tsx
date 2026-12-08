@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import { Button } from "#shared/ui/button.tsx";
+import { actions, card, errorText, link, stack } from "#shared/ui/layout.ts";
 import type { BrowserSessionPort } from "../application/browser-session.ts";
-import styles from "./auth.module.css";
 import { type AuthLocale, authCopy } from "./copy.ts";
 export function SignIn({
   locale = "en",
@@ -32,12 +32,12 @@ export function SignIn({
     }
   }
   return (
-    <section className={`${styles.card} ${styles.stack}`} aria-labelledby="sign-in-title">
+    <section className={card(stack())} aria-labelledby="sign-in-title">
       <h1 id="sign-in-title">{copy.title}</h1>
       <p>{copy.intro}</p>
-      <nav className={styles.actions} aria-label={copy.language}>
+      <nav className={actions()} aria-label={copy.language}>
         <a
-          className={styles.link}
+          className={link()}
           href="/sign-in?locale=en"
           hrefLang="en"
           aria-current={locale === "en" ? "page" : undefined}
@@ -45,7 +45,7 @@ export function SignIn({
           English
         </a>
         <a
-          className={styles.link}
+          className={link()}
           href="/sign-in?locale=es"
           hrefLang="es"
           aria-current={locale === "es" ? "page" : undefined}
@@ -53,7 +53,7 @@ export function SignIn({
           Español
         </a>
       </nav>
-      <div className={styles.actions}>
+      <div className={actions()}>
         <Button
           variant="default"
           disabled={pending || unavailable}
@@ -67,7 +67,7 @@ export function SignIn({
       </div>
       {pending && <p role="status">{copy.connecting}</p>}
       {error && (
-        <p className={styles.error} role="alert">
+        <p className={errorText()} role="alert">
           {copy.signInError}
         </p>
       )}

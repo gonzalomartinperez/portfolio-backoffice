@@ -35,6 +35,8 @@
         "playwright.config.ts",
         "vitest.config.ts",
         "quality/**",
+        "tokens/**",
+        ".postcssrc.json",
         ".nvmrc",
         ".dockerignore",
         ".hadolint.yaml",

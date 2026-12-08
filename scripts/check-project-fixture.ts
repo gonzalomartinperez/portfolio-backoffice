@@ -21,12 +21,7 @@ function inspectContainer(identity: string): unknown {
   }
 }
 
-export function verifyProjectDatabase(
-  connection: string,
-  authority: Authority,
-  role: "portfolio_iam_runtime" | "portfolio_iam_migrator",
-  inspect: (identity: string) => unknown = inspectContainer,
-): void {
+function requireIdentity(authority: Authority): string {
   if (
     !authority.containerId ||
     !authority.fixtureId ||
@@ -34,6 +29,10 @@ export function verifyProjectDatabase(
     !/^[a-f0-9]{32}$/.test(authority.fixtureId)
   )
     throw new Error("Explicit isolated IAM fixture identity is required");
+  return authority.containerId;
+}
+
+function requireEndpoint(connection: string, role: string): URL {
   let url: URL;
   try {
     url = new URL(connection);
@@ -49,18 +48,34 @@ export function verifyProjectDatabase(
     url.hash
   )
     throw new Error("Isolated IAM fixture endpoint or identity is invalid");
-  const metadata = inspect(authority.containerId);
+  return url;
+}
+
+function requireMetadataSections(metadata: unknown) {
   if (!record(metadata)) throw new Error("Invalid IAM fixture metadata");
-  const config = metadata.Config;
-  const state = metadata.State;
-  const network = metadata.NetworkSettings;
+  const { Config: config, State: state, NetworkSettings: network } = metadata;
   if (!record(config) || !record(state) || !record(network))
     throw new Error("Incomplete IAM fixture metadata");
   const labels = config.Labels;
   const ports = network.Ports;
   if (!record(labels) || !record(ports)) throw new Error("Missing IAM fixture ownership or ports");
-  const bindings = ports["5432/tcp"];
+  return { metadata, config, state, labels, ports };
+}
+
+function ownsLoopbackBinding(bindings: unknown, port: string): boolean {
   const binding = Array.isArray(bindings) && bindings.length === 1 ? bindings[0] : null;
+  return record(binding) && binding.HostIp === "127.0.0.1" && binding.HostPort === port;
+}
+
+export function verifyProjectDatabase(
+  connection: string,
+  authority: Authority,
+  role: "portfolio_iam_runtime" | "portfolio_iam_migrator",
+  inspect: (identity: string) => unknown = inspectContainer,
+): void {
+  const containerId = requireIdentity(authority);
+  const url = requireEndpoint(connection, role);
+  const { metadata, config, state, labels, ports } = requireMetadataSections(inspect(containerId));
   if (
     metadata.Id !== authority.containerId ||
     state.Running !== true ||
@@ -69,9 +84,7 @@ export function verifyProjectDatabase(
     labels["io.gmperez.portfolio-project-fixture"] !== authority.fixtureId ||
     labels["org.opencontainers.image.source"] !==
       "https://github.com/gonzalomartinperez/portfolio-assistant-api" ||
-    !record(binding) ||
-    binding.HostIp !== "127.0.0.1" ||
-    binding.HostPort !== url.port
+    !ownsLoopbackBinding(ports["5432/tcp"], url.port)
   )
     throw new Error("IAM fixture does not match its owned loopback container");
 }

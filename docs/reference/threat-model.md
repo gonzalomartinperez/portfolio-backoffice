@@ -98,7 +98,7 @@ part of it, the status says so.
 
 | ID | Category | Threat | Mitigation | Proof | Status |
 | --- | --- | --- | --- | --- | --- |
-| T22 | Tampering | Rewrite or delete audit history | Runtime role has `SELECT, INSERT` only; trigger rejects `UPDATE` and `DELETE` for every role (the owner or a superuser could still drop the trigger) | `tests/integration/auth.test.ts` (runtime role and owner trigger); `migrations/002-audit.sql` | Mitigated (`TRUNCATE` stays an owner-only maintenance action) |
+| T22 | Tampering | Rewrite or delete audit history | Runtime role has `SELECT, INSERT` only; trigger rejects `UPDATE` and `DELETE` for every role (the owner or a superuser could still drop the trigger) | `tests/integration/auth.test.ts` (runtime role and owner trigger); `migrations/0002_audit.sql` | Mitigated (`TRUNCATE` stays an owner-only maintenance action) |
 | T23 | Repudiation | Owner action succeeds without a record | `invite`, `revoke-*` and `admission` are written in the same transaction; failure rolls back | `tests/integration/auth.test.ts` (failed admission audit rolls back) | Mitigated |
 | T24 | Repudiation | Forged correlation id | `request_id` is server generated; inbound `x-request-id` is ignored | `tests/unit/audit.test.ts` | Mitigated |
 | T25 | Information disclosure | PII in audit rows | HMAC actor hash with a derived sub-key; no email, token, IP or user agent stored | `tests/unit/audit.test.ts`; `tests/integration/auth.test.ts` | Mitigated |

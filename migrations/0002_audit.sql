@@ -1,4 +1,4 @@
--- Append-only security audit trail. Applied after 001-access.sql in the same transaction.
+-- Append-only security audit trail. Applied after 0001_access.sql by the migration runner (its own transaction and ledger row).
 -- Rows hold no email, token, IP address or user agent: actor_hash is a keyed HMAC-SHA256
 -- digest computed by the application, request_id is a server-generated correlation id.
 -- Every step is a no-op when already applied, so re-running takes no needless rewrites.

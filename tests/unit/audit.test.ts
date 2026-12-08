@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { test } from "vitest";
+import type { Pool } from "pg";
+import { test, vi } from "vitest";
 import { actorHash } from "../../src/features/audit/adapters/actor-hash.ts";
+import { createAuditTrail } from "../../src/features/audit/adapters/pg-audit-trail.ts";
 import { requestIdFrom } from "../../src/features/audit/adapters/request-id.ts";
 
 const secret = "unit-test-secret-at-least-32-characters";
@@ -44,4 +46,30 @@ test("request id is always server generated and stable per request", () => {
   }
   assert.notEqual(requestIdFrom(new Headers()), requestIdFrom(new Headers()));
   assert.match(requestIdFrom(undefined), /^[A-Za-z0-9-]{8,64}$/);
+});
+
+test("identity and account lookups fail soft and log no identity", async () => {
+  const lines: string[] = [];
+  const out = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+    lines.push(String(chunk));
+    return true;
+  });
+  try {
+    const failing = {
+      query: async () => {
+        throw new Error("connection to owner@example.com refused");
+      },
+    } as unknown as Pool;
+    const trail = createAuditTrail(failing, secret);
+    assert.equal(await trail.emailOf("user-1"), undefined);
+    assert.equal(await trail.hasFurtherAccount("user-1"), false);
+    await trail.tryRecord({ action: "invite", outcome: "success" } as never);
+  } finally {
+    out.mockRestore();
+  }
+  const text = lines.join("");
+  assert.match(text, /audit write failed/);
+  assert.match(text, /audit identity lookup failed/);
+  assert.match(text, /audit account lookup failed/);
+  assert.ok(!text.includes("owner@example.com"));
 });

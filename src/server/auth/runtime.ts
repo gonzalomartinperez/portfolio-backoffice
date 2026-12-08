@@ -3,6 +3,7 @@ import { APIError } from "better-auth/api";
 import { Pool } from "pg";
 import { createAuditTrail } from "#features/audit/adapters/pg-audit-trail.ts";
 import { createAccessStore } from "#features/auth/adapters/store.ts";
+import { log } from "../log.ts";
 import { type AuthConfiguration, invitationToken } from "./config.ts";
 
 export function createAuthRuntime(
@@ -15,7 +16,9 @@ export function createAuthRuntime(
     statement_timeout: 5000,
   }),
 ) {
-  pool.on("error", () => console.error("Backoffice database connection interrupted."));
+  pool.on("error", () =>
+    log.error("database connection interrupted", { component: "auth-runtime" }),
+  );
   const audit = createAuditTrail(pool, configuration.secret);
   const store = createAccessStore(pool, configuration.ownerEmail, audit);
   const options = {
