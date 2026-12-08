@@ -122,7 +122,7 @@ Honest limit until MV: before the owner authorizes a registry push (PBO-D10), at
 
 ## 7. Containers (ecosystem 8)
 
-LTS matrix applied: Node 26 LTS (Active since 2026-10-28) after a two-week CI matrix on 24 and 26 (E10, PBO-D15; currently `.nvmrc` 24.22.0, `engines >=24 <25`); Debian 13 trixie; distroless `nodejs26-debian13:nonroot` runtime; Postgres 18.x trixie for tests. Next.js 16.4 and `sharp`-free native deps on Node 26 are unverified until the matrix passes.
+LTS matrix applied: Node 26 LTS (Active since 2026-10-28) after a two-week CI matrix on 24 and 26 (E10, PBO-D15; flipped in PBO-M4-8: `.nvmrc` 26.13.1, `engines >=26 <27`); Debian 13 trixie; distroless `nodejs26-debian13:nonroot` runtime; Postgres 18.x trixie for tests. Next.js 16.4 and `sharp`-free native deps on Node 26 were verified by the matrix (green 2026-11-14 to 2026-12-05).
 
 Canonical Dockerfile (`infra/docker/app/Dockerfile`; digests resolved at PBO-M1 with `docker buildx imagetools inspect`, shown here as placeholders):
 
