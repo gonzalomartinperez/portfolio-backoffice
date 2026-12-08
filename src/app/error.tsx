@@ -17,7 +17,7 @@ export default function RouteError({ retry }: { error: unknown; retry: () => voi
   // The failed segment unmounted; move focus to the explanation instead of leaving it on <body>.
   useEffect(() => heading.current?.focus(), []);
   return (
-    <main id="main" tabIndex={-1} className="operations-shell route-state">
+    <div className="operations-shell route-state">
       <section className="operation-card">
         <h1 ref={heading} tabIndex={-1}>
           {t.errorTitle}
@@ -40,6 +40,6 @@ export default function RouteError({ retry }: { error: unknown; retry: () => voi
           </a>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

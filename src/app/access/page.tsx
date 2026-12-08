@@ -24,17 +24,17 @@ export default async function AccessPage({
     data = await getAuthRuntime().store.list();
   } catch {
     return (
-      <main id="main" tabIndex={-1} lang={languageTag(locale)} className={page()}>
+      <div lang={languageTag(locale)} className={page()}>
         <h1>{copy.access}</h1>
         <p role="status">{copy.unavailable}</p>
         <a className={link()} href={`/?locale=${locale}`}>
           {copy.back}
         </a>
-      </main>
+      </div>
     );
   }
   return (
-    <main id="main" tabIndex={-1} lang={languageTag(locale)} className={page(stack())}>
+    <div lang={languageTag(locale)} className={page(stack())}>
       <a className={link()} href={`/?locale=${locale}`}>
         {copy.back}
       </a>
@@ -78,7 +78,7 @@ export default async function AccessPage({
           </ul>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 
