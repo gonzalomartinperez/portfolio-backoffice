@@ -56,15 +56,16 @@ Chosen option: 1.
   `[A-Za-z0-9-]{8,36}`.
 - This module is the only log sink under `src/`: a unit test scans `src/` for any other `console`
   use, so a new sink needs a reviewed change.
-- Request id: the proxy sets `x-request-id` on the forwarded request and on the response. An
-  inbound id is kept for end-to-end tracing only if it matches the safe shape, otherwise a fresh
-  UUID replaces it. A client can still choose or replay an id, so it is a correlation hint, never an
-  authorization or audit fact. Server code reads it with `requestLogger()` in
+- Request id: the proxy sets `x-request-id` on the forwarded request and on the response. The
+  proxy always generates a fresh UUID and overwrites any inbound `x-request-id`, because no trusted
+  upstream header policy is documented: a client could otherwise choose, replay or collide ids in
+  the logs. If a trusted load balancer id is wanted later, that needs an explicit policy (which
+  hop sets it, how the proxy strips it elsewhere) recorded here first. Server code reads it with `requestLogger()` in
   `src/server/request-id.ts` (outside a request, such as scripts and tests, there is no id and the
   logger omits it). Today the readiness route is the one caller that logs a line carrying it.
 - The id is deliberately not joined to the audit trail: `backoffice_access_audit.request_id` holds an
   id the Better Auth hooks generate server-side and ignore any inbound header. Unifying the two is
-  future work; the proxy id format already satisfies that column's `CHECK`.
+  future work; the proxy id format (a UUID) already satisfies that column's `CHECK`.
 - SLO reference (`docs/reference/slo.md`): three objectives, each with objective, numerator,
   denominator, window and owner: readiness availability (99.5% over 28 days), access audit
   durability (99.9%) and database connection stability (at most one interruption per day). It states
@@ -93,8 +94,8 @@ Chosen option: 1.
   redaction (including the bypass cases found in review), bounded redaction time, errors logged by
   name only, level filtering, child loggers and stream choice, and that `src/server/log.ts` is the
   only log sink under `src/`; a pool error is logged without its message or connection URL.
-- `tests/unit/security-headers.test.ts`: the proxy generates `x-request-id`, keeps a safe inbound
-  value, replaces a forged or oversized one, and returns it on the response and the forwarded
+- `tests/unit/security-headers.test.ts`: the proxy generates `x-request-id`, replaces every inbound
+  value (safe, forged or oversized), and returns it on the response and the forwarded
   request.
 - `docs/reference/slo.md` is the definition under review; `npm run docs:check` verifies its links.
   There is no measured SLO result to confirm, by design, until gate G6 is decided.

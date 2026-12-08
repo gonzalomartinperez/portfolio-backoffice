@@ -256,7 +256,7 @@ test("unit (handler layer): health and readiness bodies carry no secrets, SQL or
   });
 });
 
-test("unit (proxy layer): x-request-id is generated, propagated when safe and returned on the response", () => {
+test("unit (proxy layer): x-request-id is generated (inbound values never kept) and returned on the response", () => {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   const generated = proxy(new NextRequest("http://localhost:3107/"));
   const id = generated.headers.get("x-request-id");
@@ -264,13 +264,13 @@ test("unit (proxy layer): x-request-id is generated, propagated when safe and re
   // Round trip: the id on the response is the one forwarded to server code.
   assert.equal(generated.headers.get("x-middleware-request-x-request-id"), id);
 
-  const kept = proxy(
-    new NextRequest("http://localhost:3107/", { headers: { "x-request-id": "edge-1234-abcd" } }),
-  );
-  assert.equal(kept.headers.get("x-request-id"), "edge-1234-abcd");
-  assert.equal(kept.headers.get("x-middleware-request-x-request-id"), "edge-1234-abcd");
-
-  for (const forged of ["short", "has space in it", "a".repeat(37), "id@example.test"]) {
+  for (const forged of [
+    "edge-1234-abcd",
+    "short",
+    "has space in it",
+    "a".repeat(37),
+    "id@example.test",
+  ]) {
     const response = proxy(
       new NextRequest("http://localhost:3107/", { headers: { "x-request-id": forged } }),
     );

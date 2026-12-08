@@ -71,7 +71,8 @@ email is known). Its key is itself derived as `HMAC-SHA256(BETTER_AUTH_SECRET,
 "backoffice-audit-actor-v1")`, so the Better Auth secret never keys the hash directly. It
 correlates sign-ins and denials without storing the address; rotating the secret starts a
 new correlation series. `request_id` is always a server-generated UUID shared by every audit
-row of one request. An inbound `x-request-id` is client controlled and is ignored. Rows never
+row of one request. An inbound `x-request-id` is client controlled and is ignored: the proxy overwrites it with a
+fresh UUID, so the log `request_id` is server generated too. Rows never
 hold emails, tokens, IP addresses, user agents, prompts or transcripts.
 
 - Admission and owner actions (`invite`, `revoke-*`) are written in the same transaction as

@@ -39,7 +39,8 @@ function trace(item: Wire["traces"][number]): ExecutionTrace {
 }
 
 export function parseOperationalSnapshot(value: unknown): OperationalSnapshot {
-  // Ajv reads inherited and non-enumerable properties; JSON bodies are plain objects.
+  // Ajv checks own keys only (`ownProperties`); this root guard also rejects non-plain objects
+  // (Map, class instances), since JSON bodies are plain objects.
   const proto = typeof value === "object" && value !== null ? Object.getPrototypeOf(value) : 0;
   if ((proto !== Object.prototype && proto !== null) || !conforms(value))
     throw new OperationalPayloadError();
